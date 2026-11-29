@@ -470,7 +470,7 @@ fn run_quality(
         }
         if passed > 0 {
             let checks = if passed == 1 { "check" } else { "checks" };
-            println!("  {}", dim(&format!("{passed} {checks} ready")));
+            println!("  {}", dim(format!("{passed} {checks} ready")));
         }
     }
     Ok(0)
