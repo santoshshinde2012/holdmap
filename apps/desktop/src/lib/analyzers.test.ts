@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { SANDBOX_LABEL, agentCounts, agentFindings, ago, canRun, countsText, emptyCounts, findingWhere, flaggedAgents, insightNeeds, total, worst, type Insights } from "./analyzers";
+import { SANDBOX_LABEL, agentCounts, agentFindings, ago, canRun, countsText, emptyCounts, findingsStanding, findingWhere, flaggedAgents, insightNeeds, skillForSubject, total, worst, type Insights } from "./analyzers";
 import { DemoAnalyzers } from "./analyzers-demo";
 import { attention } from "./home";
 import { mockAgents } from "./mock-agents";
@@ -25,6 +25,19 @@ describe("analyzer helpers", () => {
     expect(worst(emptyCounts())).toBeNull();
     expect(countsText(c)).toBe("1 critical, 2 medium, …");
     expect(countsText(c, 5)).toBe("1 critical, 2 medium, 4 low");
+    const scanned = demoInsights();
+    const known = scanned.results[0]?.subjects[0]?.id ?? "";
+    expect(findingsStanding(null, known)).toBe("Not scanned");
+    expect(findingsStanding(scanned, "missing")).toBe("Not scanned");
+    expect(findingsStanding(scanned, known)).not.toBe("Not scanned");
+    const moved = structuredClone(scanned);
+    const subject = moved.results[0].subjects[0];
+    subject.dir = "/tmp/skill";
+    expect(findingsStanding(moved, "other-id", "/tmp/skill")).not.toBe("Not scanned");
+    const skills = [{ id: "cursor-skill", source_path: "/tmp/skill/SKILL.md" }, { id: "other", source_path: "/tmp/other/SKILL.md" }];
+    expect(skillForSubject(skills, "cursor-skill")?.id).toBe("cursor-skill");
+    expect(skillForSubject(skills, "codex-skill", "/tmp/skill")?.id).toBe("cursor-skill");
+    expect(skillForSubject(skills, "missing", "/nowhere")).toBeUndefined();
   });
 
   it("joins findings to agents through their subjects, most severe first", () => {

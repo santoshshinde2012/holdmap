@@ -320,6 +320,49 @@ export function subjectCounts(insights: Insights | null, subjectId: string): Sev
   return c;
 }
 
+/** The inventory skill for a stored subject, by its id or by the same folder. */
+export function skillForSubject<T extends { id: string; source_path?: string | null }>(
+  skills: T[],
+  subjectId: string,
+  dir?: string | null,
+): T | undefined {
+  return skills.find((skill) => skill.id === subjectId)
+    ?? (dir ? skills.find((skill) => skillFolder(skill.source_path) === dir) : undefined);
+}
+
+/** The skill folder, so a later run can match findings even when the skill id names another agent. */
+export function skillFolder(source: string | null | undefined): string | null {
+  if (!source) return null;
+  const folder = source.replace(/[/\\]SKILL\.md$/i, "");
+  return folder === source ? null : folder;
+}
+
+function sameSkill(subject: Subject, subjectId: string | null, folder?: string | null): boolean {
+  return (!!subjectId && subject.id === subjectId) || (!!folder && subject.dir === folder);
+}
+
+/** Whether a stored run named this skill, by its id or by the same folder. */
+export function subjectScanned(insights: Insights | null, subjectId: string | null, folder?: string | null): boolean {
+  return (insights?.results ?? []).some((result) => result.subjects.some((subject) => sameSkill(subject, subjectId, folder)) || result.findings.some((finding) => finding.subject === subjectId));
+}
+
+/** Open findings for one skill. The same folder counts even when a stored run named another agent. */
+export function skillCounts(insights: Insights | null, subjectId: string | null, folder?: string | null): SeverityCounts {
+  const ids = new Set<string>();
+  if (subjectId) ids.add(subjectId);
+  for (const result of insights?.results ?? []) for (const subject of result.subjects) if (sameSkill(subject, subjectId, folder)) ids.add(subject.id);
+  const counts = emptyCounts();
+  for (const result of insights?.results ?? []) for (const finding of result.findings) if (finding.state === "open" && ids.has(finding.subject)) counts[finding.severity]++;
+  return counts;
+}
+
+/** What to say about findings for one skill: a count, none, or not scanned. */
+export function findingsStanding(insights: Insights | null, subjectId: string | null, folder?: string | null): string {
+  if (!subjectScanned(insights, subjectId, folder)) return "Not scanned";
+  const counts = skillCounts(insights, subjectId, folder);
+  return total(counts) ? countsText(counts, 3) : "None open";
+}
+
 /** Analyzers that look at this kind of item: the built-in OSV lookup reads the packages MCP
  * servers launch; CLI and MCP analyzers read skill folders. */
 export function scannersFor(views: AnalyzerView[], kind: "skill" | "mcp"): AnalyzerView[] {

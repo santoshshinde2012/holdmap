@@ -31,10 +31,11 @@ pub mod tools;
 
 pub use builder::AgentsBuilder;
 pub use capabilities::{
-    builtin_tools, AgentCapabilities, CapabilityDiscovery, CapabilityScope, ConfigSetting,
-    HomeCapabilities, InstructionFile, InstructionKind, McpLaunch, McpRunState, McpRunner,
-    McpRuntime, McpServerCapability, McpTransport, NoCapabilities, RuleDecision, SkillCapability,
-    ToolRule,
+    assess, builtin_tools, load_skill, metric_group, unreadable, AgentCapabilities,
+    CapabilityDiscovery, CapabilityScope, ConfigSetting, HomeCapabilities, InstructionFile,
+    InstructionKind, McpLaunch, McpRunState, McpRunner, McpRuntime, McpServerCapability,
+    McpTransport, NoCapabilities, RuleDecision, SkillCapability, SkillLoad, SkillMetric,
+    SkillQuality, SkillVerdict, ToolRule,
 };
 pub use catalog::{identify, AgentDetector, AgentKind, AgentProduct, CatalogDetector, CATALOG};
 pub use flow::{

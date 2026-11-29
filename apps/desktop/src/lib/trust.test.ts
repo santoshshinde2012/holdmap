@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { bandOf, explain, risks, risksCsv, risksMarkdown, sortRisks } from "./risk";
-import { bytes, type TrustReport } from "./trust";
+import { bytes, trustStanding, type TrustReport } from "./trust";
 import type { AnalyzerResult, Finding, Severity } from "./analyzers";
 
 const f = (fp: string, severity: Severity, subject: string, state: Finding["state"] = "open"): Finding => ({ fingerprint: fp, analyzer: "a", rule_id: "r", category: null, severity, title: `t ${fp}`, subject, location: { file: null, line: null }, fix: null, refs: [], state });
@@ -33,6 +33,12 @@ describe("risk (mirror of Rust risk::risks)", () => {
     expect(md).toContain("| agent | claude-code | Elevated | 15 |");
     expect(risksMarkdown([], 0)).toContain("No risks.");
     expect([bytes(10), bytes(2048), bytes(3 * 1024 * 1024)]).toEqual(["10 B", "2.0 KB", "3.0 MB"]);
+    const stored: TrustReport = { changed: 0, untrusted: 1, skills: [{ subject: { id: "codex-skill", kind: "skill", name: "review", agents: ["codex"], dir: "/tmp/skill" }, state: "new", file_count: 1, total_bytes: 1, partial: false, first_seen_ms: 0, seen_ms: 0, changed_since_last_scan: false }] };
+    expect(trustStanding(null, true, "cursor-skill")).toBe("Checking…");
+    expect(trustStanding(null, false, "cursor-skill")).toBe("Not checked yet");
+    expect(trustStanding(stored, false, "cursor-skill", "/tmp/skill")).toBe("Not trusted yet");
+    expect(trustStanding(stored, false, "cursor-skill", "/elsewhere")).toBe("Not in the last check");
+    expect(trustStanding({ changed: 0, untrusted: 0, skills: [] }, false, "cursor-skill")).toBe("Not checked yet");
   });
 });
 

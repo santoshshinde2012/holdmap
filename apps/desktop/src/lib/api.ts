@@ -521,7 +521,7 @@ async function demoTrustStore(): Promise<DemoTrust> {
 
 export async function analyzers(): Promise<AnalyzerView[]> {
   if (isTauri) return call("analyzers_list");
-  if (liveReads()) return [];
+  if (liveReads()) return liveJson<AnalyzerView[]>("analyzers");
   return demoAnalyzers.list();
 }
 
@@ -743,7 +743,7 @@ export async function runChangedAnalyzers(): Promise<string[]> {
 
 export async function insights(): Promise<Insights> {
   if (isTauri) return call("insights");
-  if (liveReads()) return { results: [], open: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } };
+  if (liveReads()) return liveJson<Insights>("insights");
   return demoAnalyzers.insights();
 }
 
@@ -782,12 +782,24 @@ export async function reviewFinding(fingerprint: string, state: FindingState, sn
 
 export async function skillTrust(): Promise<TrustReport> {
   if (isTauri) return call("skill_trust");
+  if (liveReads()) return liveJson<TrustReport>("skill_trust");
   return (await demoTrustStore()).report();
 }
 /** Fingerprint skill folders now (hashes, names and sizes; never contents). */
 export async function scanSkillTrust(): Promise<TrustReport> {
   if (isTauri) return call("skill_trust_scan");
+  if (liveReads()) throw new Error("Checking skill folders runs in the desktop app.");
   return (await demoTrustStore()).scan();
+}
+
+/** File scores for the current inventory. The browser demo has none until a skill header is previewed. */
+export async function skillQualities(): Promise<Array<import("./skill-quality").SkillQuality & { id: string }>> {
+  if (isTauri) return call("skill_qualities");
+  if (liveReads()) {
+    const body = await liveJson<{ skills?: Array<import("./skill-quality").SkillQuality & { id?: string | null }> }>("quality");
+    return (body.skills ?? []).flatMap((row) => (row.id ? [{ ...row, id: row.id }] : []));
+  }
+  return [];
 }
 export async function setSkillTrust(id: string, trusted: boolean, reason?: string): Promise<SkillTrustView> {
   const note = reason?.trim() ? reason.trim().slice(0, 200) : null;

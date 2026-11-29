@@ -43,6 +43,9 @@ pub(crate) fn input_schema(name: &str) -> Value {
             "include_closed": {"type": "boolean", "default": false, "description": "Include reviewed and snoozed findings"},
             "new_only": {"type": "boolean", "default": false, "description": "Only findings new since each analyzer's previous run"}
         }}),
+        "list_skill_quality" => json!({"type": "object", "properties": {
+            "name": {"type": "string", "description": "Only this skill folder name or declared name"}
+        }}),
         "list_skill_trust" => json!({"type": "object", "properties": {
             "alerts_only": {"type": "boolean", "default": false, "description": "Only skills that changed since trusted, are new or are unreadable"}
         }}),
@@ -460,6 +463,7 @@ pub(crate) fn output_schema(name: &str) -> Value {
             json!({"findings": {"type": "array"}, "runs": {"type": "array"}, "open": {"type": "object"}}),
             &["findings", "runs", "open"],
         ),
+        "list_skill_quality" => object(json!({"skills": {"type": "array"}}), &["skills"]),
         "list_skill_trust" => object(
             json!({"skills": {"type": "array"}, "changed": count(), "untrusted": count(), "scanned_ms": {"type": ["integer", "null"]}}),
             &["skills", "changed", "untrusted"],

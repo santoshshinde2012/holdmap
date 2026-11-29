@@ -87,6 +87,8 @@ pub fn run() {
             commands::scan,
             commands::topology,
             commands::agents,
+            commands::skill_quality,
+            commands::skill_qualities,
             commands::agent_flow,
             activity::activity_status,
             activity::activity_snapshot,

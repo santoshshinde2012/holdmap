@@ -18,6 +18,10 @@ use std::time::{Duration, Instant};
 
 mod builtin;
 mod frontmatter;
+mod quality;
+mod skill_file;
+pub use quality::{assess, metric_group, unreadable, SkillMetric, SkillQuality, SkillVerdict};
+pub use skill_file::{load_skill, SkillLoad};
 mod instructions;
 mod launch;
 mod policy;

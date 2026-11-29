@@ -52,6 +52,7 @@ Global options (accepted by every command): `--color <auto|always|never>` (env `
 | [`holdmap analyzers skills`](#holdmap-analyzers-skills) | Fingerprint every skill folder (hashes, names and sizes; never contents) and show which changed or appeared since you trusted them |
 | [`holdmap analyzers trust`](#holdmap-analyzers-trust) | Trust the version of a skill the last `skills` scan saw |
 | [`holdmap analyzers untrust`](#holdmap-analyzers-untrust) | Forget that you trusted a skill |
+| [`holdmap analyzers quality`](#holdmap-analyzers-quality) | Score skill files: whether each would load, and whether it is good or best. Instruction text is counted and then dropped |
 | [`holdmap analyzers risks`](#holdmap-analyzers-risks) | Banded risk per agent and per skill folder, riskiest first, with what contributes |
 | [`holdmap analyzers schedule`](#holdmap-analyzers-schedule) | Scheduled scans: whether they're on, what they would run and when |
 | [`holdmap insights`](#holdmap-insights) | Findings from approved analyzers, as text, JSON or SARIF |
@@ -521,6 +522,8 @@ Commands:
             changed or appeared since you trusted them
   trust     Trust the version of a skill the last `skills` scan saw
   untrust   Forget that you trusted a skill
+  quality   Score skill files: whether each would load, and whether it is good or best. Instruction
+            text is counted and then dropped
   risks     Banded risk per agent and per skill folder, riskiest first, with what contributes
   schedule  Scheduled scans: whether they're on, what they would run and when
   help      Print this message or the help of the given subcommand(s)
@@ -1013,6 +1016,27 @@ Options:
                        auto, always, never]
       --no-docker      Don't query Docker/Podman/OrbStack/Colima
   -h, --help           Print help
+```
+
+## holdmap analyzers quality
+
+```text
+Score skill files: whether each would load, and whether it is good or best. Instruction text is
+counted and then dropped
+
+Usage: holdmap analyzers quality [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]  One SKILL.md. Without it, score every skill the inventory found
+
+Options:
+      --format <FORMAT>  Output format (--json is the same as --format json) [default: text]
+                         [possible values: text, json, csv, markdown]
+      --json             Machine-readable JSON output
+      --color <COLOR>    When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
+                         auto, always, never]
+      --no-docker        Don't query Docker/Podman/OrbStack/Colima
+  -h, --help             Print help
 ```
 
 ## holdmap analyzers risks

@@ -124,6 +124,15 @@ pub enum AnalyzerAction {
     },
     /// Forget that you trusted a skill.
     Untrust { skill: String },
+    /// Score skill files: whether each would load, and whether it is good or best.
+    /// Instruction text is counted and then dropped.
+    Quality {
+        /// One SKILL.md. Without it, score every skill the inventory found.
+        path: Option<std::path::PathBuf>,
+        /// Output format (--json is the same as --format json).
+        #[arg(long, value_enum, default_value = "text")]
+        format: crate::analyzers_trust::TableFormat,
+    },
     /// Banded risk per agent and per skill folder, riskiest first, with what contributes.
     Risks {
         #[arg(long, value_enum, default_value = "all")]
@@ -318,6 +327,163 @@ fn json_or(
 
 pub(crate) fn service() -> AnalyzerService {
     AnalyzerService::new(Stores::of(FileStore::open_default()))
+}
+
+fn run_quality(
+    path: Option<&std::path::Path>,
+    format: crate::analyzers_trust::TableFormat,
+    docker: bool,
+) -> Result<u8> {
+    use holdmap_core::agents::{assess, load_skill, unreadable, SkillQuality};
+    // Text lists each file once. JSON keeps every skill id so a window can join a row
+    // without being handed a path. The id is the inventory id the app already holds.
+    struct Row {
+        name: String,
+        id: Option<String>,
+        quality: SkillQuality,
+    }
+    let (rows, text_rows) = if let Some(path) = path {
+        let quality = match load_skill(path) {
+            Ok(load) => assess(&load),
+            Err(message)
+                if message == "Only a SKILL.md file can be loaded."
+                    || message == "A skill file has to be a regular file, not a link." =>
+            {
+                bail!("{message}")
+            }
+            Err(_) => unreadable(),
+        };
+        let name = path
+            .parent()
+            .and_then(|folder| folder.file_name())
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "skill".into());
+        let row = Row {
+            name,
+            id: None,
+            quality,
+        };
+        (vec![row], Vec::new())
+    } else {
+        let report = inventory(docker)?;
+        let mut cache: std::collections::HashMap<std::path::PathBuf, SkillQuality> =
+            std::collections::HashMap::new();
+        let mut seen_files = std::collections::BTreeSet::new();
+        let mut rows = Vec::new();
+        let mut text_rows = Vec::new();
+        let skills = report
+            .agents
+            .iter()
+            .flat_map(|agent| agent.capabilities.skills.iter())
+            .chain(
+                report
+                    .configured
+                    .iter()
+                    .flat_map(|agent| agent.capabilities.skills.iter()),
+            );
+        for skill in skills {
+            let quality = if let Some(cached) = cache.get(&skill.source_path) {
+                cached.clone()
+            } else {
+                let scored = match load_skill(&skill.source_path) {
+                    Ok(load) => assess(&load),
+                    Err(_) => unreadable(),
+                };
+                cache.insert(skill.source_path.clone(), scored.clone());
+                scored
+            };
+            if seen_files.insert(skill.source_path.clone()) {
+                text_rows.push(Row {
+                    name: skill.name.clone(),
+                    id: None,
+                    quality: quality.clone(),
+                });
+            }
+            rows.push(Row {
+                name: skill.name.clone(),
+                id: Some(skill.id.clone()),
+                quality,
+            });
+        }
+        (rows, text_rows)
+    };
+    if format == crate::analyzers_trust::TableFormat::Json {
+        let skills: Vec<Value> = rows
+            .iter()
+            .map(|row| {
+                let mut value = json!({
+                    "name": row.name,
+                    "verdict": row.quality.verdict,
+                    "label": row.quality.label,
+                    "metrics": row.quality.metrics,
+                });
+                if let Some(id) = &row.id {
+                    value["id"] = json!(id);
+                }
+                value
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json!({ "skills": skills }))?
+        );
+        return Ok(0);
+    }
+    if rows.is_empty() {
+        println!("No skills found.");
+        return Ok(0);
+    }
+    let mut rows = if text_rows.is_empty() {
+        rows
+    } else {
+        text_rows
+    };
+    rows.sort_by(|left, right| {
+        quality_rank(&left.quality.verdict)
+            .cmp(&quality_rank(&right.quality.verdict))
+            .then(left.name.cmp(&right.name))
+    });
+    for row in &rows {
+        println!("{}  {}", bold(&row.name), row.quality.label);
+        let mut passed = 0;
+        let mut shown = "";
+        for metric in &row.quality.metrics {
+            if metric.state == "pass" {
+                passed += 1;
+                continue;
+            }
+            let group = holdmap_core::agents::metric_group(&metric.id);
+            if group != shown {
+                println!("  {}", dim(group));
+                shown = group;
+            }
+            let mark = if metric.state == "fail" {
+                paint("Change", S::BoldYellow)
+            } else if metric.detail.contains("not displayed")
+                || metric.detail.contains("not judged")
+            {
+                dim("Not judged")
+            } else {
+                dim("Not checked")
+            };
+            println!("    {mark}  {}  {}", bold(&metric.label), metric.detail);
+        }
+        if passed > 0 {
+            let checks = if passed == 1 { "check" } else { "checks" };
+            println!("  {}", dim(&format!("{passed} {checks} ready")));
+        }
+    }
+    Ok(0)
+}
+
+fn quality_rank(verdict: &holdmap_core::agents::SkillVerdict) -> u8 {
+    use holdmap_core::agents::SkillVerdict;
+    match verdict {
+        SkillVerdict::Blocked => 0,
+        SkillVerdict::Loads => 1,
+        SkillVerdict::Good => 2,
+        SkillVerdict::Best => 3,
+    }
 }
 
 fn inventory(docker: bool) -> Result<AgentsReport> {
@@ -541,6 +707,9 @@ pub fn run_analyzers(a: &AnalyzersArgs, docker: bool) -> Result<u8> {
                     ))
                 );
             }
+        }
+        AnalyzerAction::Quality { path, format } => {
+            return run_quality(path.as_deref(), json_or(a.json, *format), docker);
         }
         AnalyzerAction::Skills { no_scan, format } => {
             let report = if *no_scan {
