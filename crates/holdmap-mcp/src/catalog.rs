@@ -84,6 +84,12 @@ fn build_catalog() -> Value {
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
         },
         {
+            "name": "list_skill_quality",
+            "title": "Skill quality",
+            "description": "Whether each discovered skill file would load, and whether it is good or best: name, folder match, description, when to use it, length, an example and how deep its references go. The text names each metric that still needs a change. Instruction text is counted and then dropped. Never executes a skill and never returns its text or a path.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
             "name": "list_skill_trust",
             "title": "Skill trust",
             "description": "Each agent skill's trust from the last skill scan the user ran in holdmap: state (changed since trusted, new, unreadable, trusted), SHA-256 fingerprint, file count and size, first seen, when and why it was trusted, and a names-and-sizes-only summary of files added, removed or modified. Never reads skill folders, never re-hashes and never returns file contents or folder paths.",

@@ -6,12 +6,22 @@
   import Button from "../ui/Button.svelte";
   import EmptyPanel from "../ui/EmptyPanel.svelte";
   import { trustStore } from "../../lib/trust-store.svelte";
+  import { qualityStore } from "../../lib/skill-quality-store.svelte";
+  import { skillSummary } from "../../lib/skill-quality";
   import { alerts, bytes, TRUST_LABEL, type ChangeSummary, type SkillTrustView } from "../../lib/trust";
-  import { ago } from "../../lib/analyzers";
+  import { ago, skillForSubject } from "../../lib/analyzers";
+  import type { SkillQuality } from "../../lib/skill-quality";
   import { tildify } from "../../lib/format";
+  import type { AgentSkill } from "../../lib/types";
 
-  let { agentNames = new Map() }: { agentNames?: Map<string, string> } = $props();
+  let { agentNames = new Map(), skills = [] }: { agentNames?: Map<string, string>; skills?: AgentSkill[] } = $props();
+  $effect(() => { qualityStore.preview(skills); void qualityStore.load(); });
   const names = (ids: string[]) => ids.map((id) => agentNames.get(id) ?? id).join(", ");
+  function rowQuality(subjectId: string, dir?: string | null): SkillQuality | null {
+    const skill = skillForSubject(skills, subjectId, dir);
+    if (skill) return qualityStore.qualityFor(skill);
+    return qualityStore.byId[subjectId]?.quality ?? null;
+  }
 
   let open = $state<string | null>(null);
   let reasons = $state<Record<string, string>>({});
@@ -37,7 +47,7 @@
 <section class="trust" aria-labelledby="trust-h">
   <div class="bar">
     <h3 id="trust-h">Skill trust</h3>
-    <span class="sub">{#if report?.scanned_ms}Fingerprinted {ago(report.scanned_ms)}{:else}Not fingerprinted yet{/if} · names, sizes and hashes only, never contents</span>
+    <span class="sub">{#if report?.scanned_ms}Fingerprinted {ago(report.scanned_ms)}{:else}Not fingerprinted yet{/if} · the other chip is whether the file would load · names, sizes and hashes only</span>
     <Button size="sm" variant="secondary" icon="refresh" loading={trustStore.busy} onclick={() => trustStore.scan()}>Check skills now</Button>
   </div>
   {#if trustStore.error}<p class="err" role="alert"><Icon name="alert" size={12} />{trustStore.error}</p>{/if}
@@ -50,16 +60,26 @@
     <ul class="list">
       {#each report.skills as s (s.subject.id)}
         {@const id = `trust-${s.subject.id.replace(/[^a-z0-9_-]/gi, "-")}`}
+        {@const quality = rowQuality(s.subject.id, s.subject.dir)}
         <li class="row st-{s.state}" class:alert={alerts(s.state)}>
           <button type="button" class="head" aria-expanded={open === s.subject.id} aria-controls={id} onclick={() => (open = open === s.subject.id ? null : s.subject.id)}>
             <Icon name={open === s.subject.id ? "chevron-down" : "chevron"} size={12} />
             <span class="name">{s.subject.name}</span>
-            <span class="pill">{TRUST_LABEL[s.state]}</span>
+            <span class="pills">
+              {#if quality}<span class="pill q-{quality.verdict}" title="Whether a loader would accept this file">{quality.label}</span>{/if}
+              <span class="pill">{TRUST_LABEL[s.state]}</span>
+            </span>
             <span class="meta">{names(s.subject.agents)}{#if s.changed_since_last_scan}{" "}· changed since last check{/if}</span>
             <span class="meta">{s.file_count} files · {bytes(s.total_bytes)}</span>
           </button>
           {#if open === s.subject.id}
             <div class="body" {id}>
+              {#if quality}
+                <p class="writing">{skillSummary(quality)}</p>
+                {#each quality.metrics.filter((metric) => metric.state === "fail") as metric (metric.id)}
+                  <p class="writing"><b>{metric.label}.</b> {metric.detail}</p>
+                {/each}
+              {/if}
               <dl>
                 <div><dt>Source</dt><dd>{s.subject.scope ? `${s.subject.scope} skill` : "Skill"} · {names(s.subject.agents) || "unknown agent"}{#if s.subject.dir}{" "}· <code>{tildify(s.subject.dir)}</code>{/if}</dd></div>
                 <div><dt>Fingerprint</dt><dd><code title={s.sha256 ?? undefined}>{shortHash(s.sha256)}</code>{#if s.partial} <span class="sub">(first files only; large folder)</span>{/if}</dd></div>
@@ -106,17 +126,23 @@
   .head { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; grid-template-areas: "c n p" ". m m" ". s s"; align-items: center; gap: 2px 10px; width: 100%; padding: 9px 14px; border: 0; background: none; color: var(--text); text-align: left; font: inherit; cursor: pointer; }
   .head > :global(svg) { grid-area: c; }
   .name { grid-area: n; font-size: var(--fs-body-sm); font-weight: var(--fw-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pill { grid-area: p; padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-size: var(--fs-caption); white-space: nowrap; }
+  .pills { grid-area: p; display: inline-flex; gap: 4px; align-items: center; justify-content: flex-end; }
+  .pill { padding: 1px 6px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-size: var(--fs-caption); white-space: nowrap; }
+  .q-blocked { color: var(--warn); }
+  .q-good { color: var(--ok); }
+  .q-best { color: var(--accent); }
+  .q-loads { color: var(--text); }
   .st-changed .pill { background: var(--danger-soft); color: var(--danger); }
   .st-new .pill { background: var(--warn-soft, var(--surface-2)); color: var(--warn, var(--text)); }
   .meta { grid-column: 2 / -1; color: var(--muted); font-size: var(--fs-caption); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   @media (min-width: 720px) {
     .head { grid-template-columns: 12px minmax(0, 1fr) auto minmax(0, 1fr) auto; grid-template-areas: none; }
-    .head > :global(svg), .name, .pill, .meta { grid-area: auto; grid-column: auto; }
+    .head > :global(svg), .name, .pills, .meta { grid-area: auto; grid-column: auto; }
   }
   .head:hover { background: var(--row-hover); }
   .head:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
   .body { display: grid; gap: 8px; padding: 4px 14px 12px 36px; }
+  .writing { margin: 0; color: var(--text); font-size: var(--fs-caption); line-height: var(--lh-caption); }
   dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: var(--fs-caption); }
   dl div { display: contents; }
   dt { color: var(--muted); }

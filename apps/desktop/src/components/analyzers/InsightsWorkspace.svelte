@@ -143,7 +143,7 @@
   {:else if tab === "risks"}
     {#await loadRiskPanel()}<p class="sub" role="status">Loading…</p>{:then { default: RiskPanel }}<RiskPanel {agentNames} />{:catch}<p class="sub" role="alert">Couldn't load top risks. Reopen this tab to try again.</p>{/await}
   {:else if tab === "skills"}
-    {#await loadSkillTrustPanel()}<p class="sub" role="status">Loading…</p>{:then { default: SkillTrustPanel }}<SkillTrustPanel {agentNames} />{:catch}<p class="sub" role="alert">Couldn't load skill trust. Reopen this tab to try again.</p>{/await}
+    {#await loadSkillTrustPanel()}<p class="sub" role="status">Loading…</p>{:then { default: SkillTrustPanel }}<SkillTrustPanel {agentNames} skills={inv.flatMap((item) => item.capabilities?.skills ?? [])} />{:catch}<p class="sub" role="alert">Couldn't load skill trust. Reopen this tab to try again.</p>{/await}
   {:else if tab === "graph"}
     <div class="graphs">
       {#if !graphs}

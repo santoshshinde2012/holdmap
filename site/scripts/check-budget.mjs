@@ -96,7 +96,7 @@ const rows = [
   ["Snapshot PNG JS (on capture)", [...snapshotDemoFiles].reduce((n, f) => n + gz(f), 0), 40 * 1024],
   ["Capability workspace JS (on inspection)", [...capabilityDemoFiles].reduce((n, f) => n + gz(f), 0), 21 * 1024],
   // The Security view's helpers moved here from the first screen; the trust and risk views load separately.
-  ["Security workspace JS (on Security)", [...securityDemoFiles].reduce((n, f) => n + gz(f), 0), 16 * 1024],
+  ["Security workspace JS (on Security)", [...securityDemoFiles].reduce((n, f) => n + gz(f), 0), 17 * 1024],
   ["Analyzer graphs JS (on Pipeline)", [...analyzerGraphFiles].reduce((n, f) => n + gz(f), 0), 12 * 1024],
   ["Analyzer install JS (on Install…)", [...installDemoFiles].reduce((n, f) => n + gz(f), 0), 8 * 1024],
   ["Run progress JS (on Run)", [...runDockDemoFiles].reduce((n, f) => n + gz(f), 0), 4 * 1024],
@@ -107,7 +107,8 @@ const rows = [
   // cards. +4 KB for the agent inspector sections (MCP & skills, Flow, Security), Flow agent
   // scope and the docked graph peer inspector. These chunks load on demand; the
   // initial-import budget is separate. +1 KB for the capability cards and the phone finding rows.
-  ["Demo JS (optional features/workers)", deferredDemoJs.reduce((n, f) => n + gz(f), 0), 193 * 1024],
+  // +5 KB for the skill quality groups on the skill list and in the drawer.
+  ["Demo JS (optional features/workers)", deferredDemoJs.reduce((n, f) => n + gz(f), 0), 198 * 1024],
   ["Largest hero video (one is loaded)", Math.max(...videos.map((f) => statSync(f).size)), 2.5 * 1024 * 1024],
 ];
 

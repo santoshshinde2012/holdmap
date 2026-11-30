@@ -303,5 +303,6 @@ shows which analyzer covers which agent. Narrow windows get the same steps as a 
   passed.
 - Keeps matched text. Only a short title, location, fix hint and severity are stored, locally.
 
-MCP clients can read results with `list_analyzers`, `list_insights`, `list_skill_trust` and
-`list_risks`. They can't run, approve, add or trust anything, or change the schedule.
+MCP clients can read results with `list_analyzers`, `list_insights`, `list_skill_quality`,
+`list_skill_trust` and `list_risks`. They can't run, approve, add or trust anything, or change
+the schedule.

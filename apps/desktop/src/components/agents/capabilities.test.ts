@@ -79,6 +79,13 @@ describe("MCP and skills capability explorer", () => {
     const onrecordedcalls = vi.fn(), view = mount(report(), { onrecordedcalls });
     await fireEvent.click(view.getByRole("button", { name: frontendSkill() }));
     expect(details(view).textContent).toContain("Check UI behavior, accessibility and responsive layouts");
+    const quality = view.getByRole("region", { name: "Skill quality" });
+    expect(quality.textContent).toContain("Good");
+    expect(quality.textContent).toContain("The description is specific enough");
+    expect(quality.textContent).toContain("To be chosen");
+    expect(quality.textContent).toContain("When to use it");
+    expect(quality.textContent).toContain("To be best");
+    expect(quality.textContent).toContain("Not checked");
     await tab(view, "Evidence");
     expect(details(view).textContent).toMatch(/Loading & activation/);
     expect(details(view).textContent).toMatch(/instructions.*not (?:collected|retained|executed)/i);

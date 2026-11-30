@@ -355,6 +355,10 @@ pub(super) fn call(
         }
         "list_analyzers" => Ok(crate::analyzers::list(&analyzer_service())),
         "list_insights" => Ok(crate::analyzers::insights(&analyzer_service(), args)),
+        "list_skill_quality" => {
+            let report = engine()?.agents_with_capabilities();
+            Ok(crate::quality::list(&report, args))
+        }
         "list_skill_trust" => Ok(crate::trust::skills(&skill_trust().report(), args)),
         "list_risks" => Ok(crate::trust::list_risks(
             &analyzer_service().insights(),

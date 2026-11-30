@@ -6,7 +6,11 @@ by [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); see
 [Releasing](CONTRIBUTING.md#releasing).
 
-## [Unreleased]
+## [0.15.0] - 2026-11-29
+
+### Added
+
+- A skill's Purpose tab, the skill list, Security → Skills, `holdmap analyzers quality` and MCP `list_skill_quality` say whether the file would load, and whether it is good or best. A skill on an agent that is not running is included. The metrics are grouped as what must load, what lets an agent choose the skill, and what makes the writing best, and each one that still needs a change says what to edit. Repository skills are listed apart from account skills. The skill drawer also shows folder trust and analyzer findings next to that score. A wrong-shaped `license`, `compatibility`, `metadata` or `allowed-tools` field will not load. A description holdmap hides can still load. The instruction text is counted and then dropped. Quality does not change skill trust or the risk score.
 
 ## [0.14.0] - 2026-11-21
 

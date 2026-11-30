@@ -12,6 +12,7 @@ mod confirmation;
 mod needs;
 mod observer;
 mod prompts;
+mod quality;
 mod resources;
 mod schemas;
 mod stops;

@@ -15,6 +15,7 @@
       <li><b>What it sees:</b> a copy of each skill folder, with a cleared environment and a time limit. holdmap keeps short findings only.</li>
       <li><b>What you get:</b> for each finding, the agents that load the skill, its scope (global, project or local), the folder and the source file, plus next steps.</li>
       <li><b>Unverified:</b> findings are the analyzer's word. holdmap hasn't checked them; review before you act.</li>
+      <li><b>Separate from writing quality.</b> Loads, Good and Best say whether the skill file would load. They do not change trust, findings, or the risk score.</li>
     </ul>
   </div>
 </details>

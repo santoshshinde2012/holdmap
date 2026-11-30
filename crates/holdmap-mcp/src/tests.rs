@@ -50,7 +50,7 @@ fn notifications_get_no_response() {
 fn lists_tools_with_annotations() {
     let r = call(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
     let tools = r["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 16);
+    assert_eq!(tools.len(), 17);
     let stop = tools.iter().find(|t| t["name"] == "stop_port").unwrap();
     assert_eq!(stop["annotations"]["destructiveHint"], true);
     assert_eq!(stop["annotations"]["idempotentHint"], false);
@@ -108,7 +108,7 @@ fn catalog_source_has_one_description_and_four_hints_per_tool() {
         .split("\n        {\n            \"name\": ")
         .skip(1)
         .collect();
-    assert_eq!(entries.len(), 16);
+    assert_eq!(entries.len(), 17);
     for entry in entries {
         assert_eq!(entry.matches("\"description\"").count(), 1, "{entry}");
         assert!(

@@ -8,6 +8,8 @@
   import { isComposingKey } from "../../../lib/keyboard";
   import { nextIndex } from "../../../lib/roving";
   import type { AgentMcpServer, AgentSkill } from "../../../lib/types";
+  import SkillQuality from "./SkillQuality.svelte";
+  import { skillFolder } from "../../../lib/analyzers";
   // Scan with… loads on first open: it pulls in the analyzer store and API.
   const scanWith = import("../../analyzers/ScanWith.svelte");
 
@@ -60,6 +62,7 @@
           <p>{skill ? "This SKILL.md is in a source the agent reads. The description is the author's claim." : mcp ? "Found in a supported config file, with its name, scope and transport." : "Process evidence only. A similar name doesn't make it the configured server."}</p>
         </div>
       </div>
+      {#if skill}<SkillQuality {skill} />{/if}
     {:else if tab === "source"}
       <h4>Source &amp; context</h4>
       <dl class="sheet">
@@ -92,7 +95,7 @@
       {#if onrecordedcalls}<Button size="sm" icon="activity" onclick={onrecordedcalls}>Open recorded calls</Button>{:else}<p class="muted">Recorded calls are not available in this view.</p>{/if}
     {/if}
   </div>
-  {#if item.kind !== "running"}{#await scanWith then { default: ScanWith }}<ScanWith kind={item.kind} subject={item.kind === "skill" ? item.definition.id : null} {onsettings} {onsecurity} />{/await}{/if}
+  {#if item.kind !== "running"}{#await scanWith then { default: ScanWith }}<ScanWith kind={item.kind} subject={item.kind === "skill" ? item.definition.id : null} folder={skill ? skillFolder(skill.source_path) : null} {onsettings} {onsecurity} />{/await}{/if}
 </div>
 
 <style>
