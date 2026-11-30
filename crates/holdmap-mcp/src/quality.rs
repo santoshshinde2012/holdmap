@@ -116,8 +116,8 @@ mod tests {
         let missing = directory.join("missing").join("SKILL.md");
         let path_text = path.display().to_string();
         let missing_text = missing.display().to_string();
-        let mut report = AgentsReport::default();
-        report.configured = vec![
+        let report = AgentsReport {
+            configured: vec![
             serde_json::from_value(json!({
                 "product": "cursor",
                 "name": "Cursor",
@@ -133,7 +133,9 @@ mod tests {
                 "capabilities": { "inspected": true, "skills": [skill("codex-review", "review", &path_text)] }
             }))
             .unwrap(),
-        ];
+            ],
+            ..AgentsReport::default()
+        };
         let (text, data) = list(&report, &json!({}));
         let _ = std::fs::remove_dir_all(&directory);
         assert!(text.contains("review: Loads"), "{text}");
