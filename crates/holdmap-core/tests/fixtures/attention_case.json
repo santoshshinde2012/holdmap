@@ -33,7 +33,7 @@
     "cwd": "/Users/dev/code/shop-web",
     "uid": 501,
     "user": "dev",
-    "start_time": 1792257866,
+    "start_time": 1798218355,
     "start_token": 1000,
     "memory_bytes": 412000000
    },
@@ -88,7 +88,7 @@
     "cwd": "/Users/dev/code/shop-api",
     "uid": 501,
     "user": "dev",
-    "start_time": 1792257986,
+    "start_time": 1798218475,
     "start_token": 1001,
     "memory_bytes": 96000000
    },
@@ -140,7 +140,7 @@
     "cwd": "/Users/dev/code/docs",
     "uid": 501,
     "user": "dev",
-    "start_time": 1792264386,
+    "start_time": 1798224875,
     "start_token": 1002,
     "memory_bytes": 180000000
    },
@@ -193,7 +193,7 @@
     "cwd": "/Users/dev/code/ml-service",
     "uid": 501,
     "user": "dev",
-    "start_time": 1792092486,
+    "start_time": 1798052975,
     "start_token": 1003,
     "memory_bytes": 140000000
    },
@@ -226,7 +226,7 @@
     "pid": 51200,
     "process_name": "claude",
     "command": "claude --permission-mode acceptEdits",
-    "started_at": 1792259886,
+    "started_at": 1798220375,
     "parent": "agent:52000",
     "memory_bytes": 520000000,
     "cpu_percent": 3.4,
@@ -598,6 +598,7 @@
       "WebSearch",
       "Write"
      ],
+     "locations": [],
      "more_mcp_servers": 0,
      "more_skills": 0,
      "limits": []
@@ -612,7 +613,7 @@
     "pid": 52000,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1792178886,
+    "started_at": 1798139375,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -634,7 +635,7 @@
       "command": "Cursor Helper (Plugin) --type=utility",
       "role": "helper",
       "cwd": "/",
-      "memory_bytes": 820000000,
+      "memory_bytes": 1400000000,
       "cpu_percent": 2.1
      },
      {
@@ -884,6 +885,54 @@
       "process": null,
       "pid": null,
       "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:4408::ac40:9bd1]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "address": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "port": 443,
+      "connections": 2,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:6bc0::10]:443",
+      "kind": "remote",
+      "label": "[2001:db8:6bc0::10]:443",
+      "address": "[2001:db8:6bc0::10]:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:192.0.2.183:443",
+      "kind": "remote",
+      "label": "192.0.2.183:443",
+      "address": "192.0.2.183:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:681a::7e21]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:681a::7e21]:443",
+      "address": "[2001:db8:4700:681a::7e21]:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
      }
     ],
     "more_links": 0,
@@ -1037,6 +1086,7 @@
      "tool_rules": [],
      "settings": [],
      "builtin_tools": [],
+     "locations": [],
      "more_mcp_servers": 0,
      "more_skills": 0,
      "limits": [
@@ -1053,7 +1103,7 @@
     "pid": 48000,
     "process_name": "Docker Desktop",
     "command": "/Applications/Docker.app/Contents/MacOS/Docker Desktop",
-    "started_at": 1792092486,
+    "started_at": 1798052975,
     "parent": null,
     "memory_bytes": 1100000000,
     "cpu_percent": 2,
@@ -1178,7 +1228,7 @@
     "pid": 1,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1792178886,
+    "started_at": 1798139375,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -1200,7 +1250,7 @@
       "command": "Cursor Helper (Plugin) --type=utility",
       "role": "helper",
       "cwd": "/",
-      "memory_bytes": 820000000,
+      "memory_bytes": 1400000000,
       "cpu_percent": 2.1
      },
      {
@@ -1419,6 +1469,54 @@
       "kind": "remote",
       "label": "203.0.113.40:443",
       "address": "203.0.113.40:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:4408::ac40:9bd1]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "address": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "port": 443,
+      "connections": 2,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:6bc0::10]:443",
+      "kind": "remote",
+      "label": "[2001:db8:6bc0::10]:443",
+      "address": "[2001:db8:6bc0::10]:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:192.0.2.183:443",
+      "kind": "remote",
+      "label": "192.0.2.183:443",
+      "address": "192.0.2.183:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:681a::7e21]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:681a::7e21]:443",
+      "address": "[2001:db8:4700:681a::7e21]:443",
       "port": 443,
       "connections": 1,
       "entry_id": null,
@@ -1578,6 +1676,7 @@
      "tool_rules": [],
      "settings": [],
      "builtin_tools": [],
+     "locations": [],
      "more_mcp_servers": 0,
      "more_skills": 0,
      "limits": [
@@ -1594,7 +1693,7 @@
     "pid": 2,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1792178886,
+    "started_at": 1798139375,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -1616,7 +1715,7 @@
       "command": "Cursor Helper (Plugin) --type=utility",
       "role": "helper",
       "cwd": "/",
-      "memory_bytes": 820000000,
+      "memory_bytes": 1400000000,
       "cpu_percent": 2.1
      },
      {
@@ -1841,6 +1940,54 @@
       "process": null,
       "pid": null,
       "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:4408::ac40:9bd1]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "address": "[2001:db8:4700:4408::ac40:9bd1]:443",
+      "port": 443,
+      "connections": 2,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:6bc0::10]:443",
+      "kind": "remote",
+      "label": "[2001:db8:6bc0::10]:443",
+      "address": "[2001:db8:6bc0::10]:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:192.0.2.183:443",
+      "kind": "remote",
+      "label": "192.0.2.183:443",
+      "address": "192.0.2.183:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
+     },
+     {
+      "id": "remote:[2001:db8:4700:681a::7e21]:443",
+      "kind": "remote",
+      "label": "[2001:db8:4700:681a::7e21]:443",
+      "address": "[2001:db8:4700:681a::7e21]:443",
+      "port": 443,
+      "connections": 1,
+      "entry_id": null,
+      "process": null,
+      "pid": null,
+      "service": "HTTPS"
      }
     ],
     "more_links": 0,
@@ -1970,6 +2117,7 @@
      "tool_rules": [],
      "settings": [],
      "builtin_tools": [],
+     "locations": [],
      "more_mcp_servers": 0,
      "more_skills": 0,
      "limits": [
@@ -1978,6 +2126,7 @@
     }
    }
   ],
+  "memory": [],
   "configured": [
    {
     "product": "codex",
@@ -2014,7 +2163,7 @@
    }
   ],
   "platform": "macos",
-  "taken_at_ms": 1792265286800,
+  "taken_at_ms": 1798225775962,
   "limits": [
    "Folders are working directories and the agents' recent-project lists; open files aren't collected.",
    "Remote hosts are shown by IP address; holdmap doesn't look names up.",
@@ -2040,7 +2189,9 @@
       "agents": [
        "cursor",
        "codex"
-      ]
+      ],
+      "dir": "/Users/dev/.agents/skills/code-review",
+      "scope": "user"
      },
      {
       "id": "codex:user:db-migrations",
@@ -2056,7 +2207,9 @@
       "name": "frontend-checks",
       "agents": [
        "cursor"
-      ]
+      ],
+      "dir": "/Users/dev/code/shop-web/.agents/skills/frontend-checks",
+      "scope": "project"
      },
      {
       "id": "claude:project:release-check",
@@ -2064,7 +2217,9 @@
       "name": "release-check",
       "agents": [
        "claude-code"
-      ]
+      ],
+      "dir": "/Users/dev/code/shop-api/.claude/skills/release-check",
+      "scope": "project"
      }
     ],
     "findings": [
@@ -2082,7 +2237,9 @@
       },
       "fix": "Remove text that tells the agent to ignore prompts or safety rules.",
       "refs": [],
-      "state": "open"
+      "state": "open",
+      "note": null,
+      "until_ms": null
      },
      {
       "fingerprint": "demo-e1",
@@ -2098,7 +2255,9 @@
       },
       "fix": "Verify the destination is trusted and that no secrets or tokens are sent.",
       "refs": [],
-      "state": "open"
+      "state": "open",
+      "note": null,
+      "until_ms": null
      },
      {
       "fingerprint": "demo-d2",
@@ -2114,7 +2273,9 @@
       },
       "fix": "Ask before running commands that drop or reset a database.",
       "refs": [],
-      "state": "open"
+      "state": "open",
+      "note": null,
+      "until_ms": null
      },
      {
       "fingerprint": "demo-lp3",
@@ -2130,7 +2291,9 @@
       },
       "fix": "List the tools the skill may use in the allowed-tools frontmatter field.",
       "refs": [],
-      "state": "open"
+      "state": "open",
+      "note": null,
+      "until_ms": null
      }
     ],
     "details": [
@@ -2175,7 +2338,8 @@
       "value": "SAFE"
      }
     ],
-    "notes": []
+    "notes": [],
+    "duration_ms": 8400
    }
   ],
   "open": {
@@ -2196,6 +2360,21 @@
    "target": {
     "view": "agents",
     "agentId": "agent:51200"
+   }
+  },
+  {
+   "id": "leftover:tcp:8000:48000:LISTEN",
+   "rule": "leftover",
+   "severity": "high",
+   "stop": {
+    "kind": "entry",
+    "entryId": "tcp:8000:48000:LISTEN"
+   },
+   "title": "Django · ml-service (exp/embeddings) on :8000 is still running after its agent exited",
+   "detail": "Up for 2d 0h. Review a stop if you no longer need it.",
+   "target": {
+    "view": "list",
+    "entryId": "tcp:8000:48000:LISTEN"
    }
   },
   {

@@ -8,6 +8,7 @@ mod app;
 mod graph;
 mod graph_ui;
 mod input;
+mod needs_ui;
 mod terminal_modes;
 mod theme;
 mod ui;

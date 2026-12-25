@@ -365,7 +365,7 @@ export async function clearActivity(): Promise<void> {
 }
 
 /** Returned only on the user's copy action. Includes an ephemeral recording credential. */
-export async function activitySetup(provider: "codex" | "claude"): Promise<string> {
+export async function activitySetup(provider: "codex" | "claude" | "gemini" | "copilot"): Promise<string> {
   if (isTauri) return call("activity_setup", { provider });
   if (liveReads()) return "# Live browser mode cannot start a local recorder.\n# Use the desktop app: Agents > Flow > Calls > Start recording.\n";
   return "# Browser demo: no local collector is running.\n# Install the desktop app and start recording under Agents > Flow > Calls.\n";
@@ -745,6 +745,25 @@ export async function insights(): Promise<Insights> {
   if (isTauri) return call("insights");
   if (liveReads()) return liveJson<Insights>("insights");
   return demoAnalyzers.insights();
+}
+
+export interface StackServiceView { name: string; port: number | null; state: string }
+export interface StackView { name: string; root: string; file: string; trusted: boolean; services: StackServiceView[] }
+export interface StackPlan { name: string; action: string; lines: string[] }
+
+export async function stacks(): Promise<StackView[]> {
+  if (isTauri) return call("stacks");
+  return [];
+}
+
+export async function stackPlan(file: string, action: "start" | "stop" | "restart"): Promise<StackPlan> {
+  if (isTauri) return call("stack_plan", { file, action });
+  return { name: "demo", action, lines: ["Browser demo: stack actions are reviewed in the desktop app."] };
+}
+
+export async function stackRun(file: string, action: "start" | "stop" | "restart"): Promise<StackPlan> {
+  if (isTauri) return call("stack_run", { file, action });
+  return { name: "demo", action, lines: ["Browser demo: nothing is started or stopped."] };
 }
 
 /** The "needs you" list. In the app the Rust rules decide (shared with `holdmap needs` and

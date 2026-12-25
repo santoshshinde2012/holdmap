@@ -36,6 +36,8 @@ export interface RunStep {
   subjects?: number | null;
   /** Why a finished run had nothing to check (its first note), shown instead of a count. */
   detail?: string | null;
+  /** Per-server notes after the summary, shown in a Why disclosure. */
+  notes?: string[];
 }
 export interface RunProgress { steps: RunStep[]; done: number; total: number; phase: RunPhase }
 

@@ -4,7 +4,7 @@
 //! ([`crate::transparency::locations`]). Rows with a reader are parsed here, in three passes so
 //! MCP definitions are collected before skill metadata can use up the shared read budget.
 
-use super::{CapabilityScope, Inventory};
+use super::{CapabilityScope, ConfigFormat, Inventory};
 use crate::transparency::locations::{self, Homes, LocationSpec, Reader};
 use crate::transparency::PlaceScope;
 use std::path::Path;
@@ -69,6 +69,71 @@ impl Inventory<'_> {
             Reader::Instructions(kind, None) => self.memory_file(&path, kind, scope),
             Reader::Instructions(kind, Some(extension)) => {
                 self.instruction_directory(&path, kind, extension, scope)
+            }
+        }
+    }
+
+    /// Documented plugin folders: one level of plugin directories, then a local mcp.json.
+    /// Symlinks are not followed. File bodies are parsed only for MCP aliases.
+    pub(super) fn read_plugin_mcp(&mut self) {
+        let roots: &[(&str, &str)] = match self.product {
+            "claude-code" => &[(".claude/plugins", "mcp.json")],
+            "copilot-cli" => &[(".copilot/installed-plugins", "mcp-config.json")],
+            "gemini" => &[(".gemini/extensions", "gemini-extension.json")],
+            _ => &[],
+        };
+        for (relative, file) in roots {
+            let root = self.home.join(relative);
+            let Ok(entries) = std::fs::read_dir(&root) else {
+                continue;
+            };
+            for entry in entries.flatten().take(32) {
+                if !self.bounded() {
+                    return;
+                }
+                let path = entry.path();
+                let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                    continue;
+                };
+                if meta.file_type().is_symlink() || !meta.is_dir() {
+                    continue;
+                }
+                let mcp = path.join(file);
+                if mcp.is_file() {
+                    self.config(
+                        &mcp,
+                        CapabilityScope::User,
+                        None,
+                        ConfigFormat::JsonMcpServers,
+                    );
+                }
+                let alt = path.join(".mcp.json");
+                if alt.is_file() {
+                    self.config(
+                        &alt,
+                        CapabilityScope::User,
+                        None,
+                        ConfigFormat::JsonMcpServers,
+                    );
+                }
+            }
+        }
+        if self.product == "copilot" {
+            let profiles = if self.platform == "linux" {
+                self.home.join(".config/Code/User/profiles")
+            } else if self.platform == "macos" {
+                self.home
+                    .join("Library/Application Support/Code/User/profiles")
+            } else {
+                self.home.join("AppData/Roaming/Code/User/profiles")
+            };
+            if let Ok(entries) = std::fs::read_dir(profiles) {
+                for entry in entries.flatten().take(16) {
+                    let mcp = entry.path().join("mcp.json");
+                    if mcp.is_file() {
+                        self.config(&mcp, CapabilityScope::User, None, ConfigFormat::JsonServers);
+                    }
+                }
             }
         }
     }

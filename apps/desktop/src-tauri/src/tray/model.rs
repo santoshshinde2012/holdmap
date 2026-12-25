@@ -602,6 +602,11 @@ pub enum Action {
     ToggleNotify,
     /// Open the window's Settings.
     OpenSettings,
+    /// Open the window to review a stack start, stop or restart.
+    ReviewStack {
+        file: String,
+        action: String,
+    },
     /// The app's theme: `system`, `light` or `dark`.
     SetTheme(&'static str),
 }
@@ -618,6 +623,17 @@ impl Action {
             "dock" => Action::ToggleDock,
             "notify" => Action::ToggleNotify,
             "settings" => Action::OpenSettings,
+            _ if id.starts_with("stack:") => {
+                let rest = id.strip_prefix("stack:")?;
+                let (action, file) = rest.split_once(':')?;
+                if !matches!(action, "start" | "stop" | "restart") || file.is_empty() {
+                    return None;
+                }
+                return Some(Action::ReviewStack {
+                    file: file.into(),
+                    action: action.into(),
+                });
+            }
             "theme:system" => Action::SetTheme("system"),
             "theme:light" => Action::SetTheme("light"),
             "theme:dark" => Action::SetTheme("dark"),
@@ -1299,6 +1315,17 @@ pub fn panel_settings(
     }
 }
 
+/// One project stack on the tray panel. Actions open the window's reviewed plan.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelStack {
+    pub name: String,
+    pub status: String,
+    pub start: String,
+    pub stop: String,
+    pub restart: String,
+}
+
 /// Everything the popup panel shows. Rows carry the [`Action`] id they trigger, so the panel can
 /// only ask for what the native menu offers (and a stop still opens the window's reviewed plan).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1312,6 +1339,9 @@ pub struct PanelData {
     pub agents: Option<usize>,
     /// The agents' CPU together, once measured.
     pub cpu: Option<f32>,
+    /// Why CPU is unknown, when the system refused a reading.
+    #[serde(rename = "cpuUnknown")]
+    pub cpu_unknown: Option<String>,
     pub memory: Option<u64>,
     /// The agents' CPU per scan, oldest first.
     pub cpu_history: Vec<f32>,
@@ -1330,6 +1360,8 @@ pub struct PanelData {
     pub tools: Vec<PanelAgent>,
     /// Listeners opened and closed per scan, oldest first.
     pub churn: Vec<[u32; 2]>,
+    /// Project stacks from `.holdmap.toml`, with reviewed actions.
+    pub stacks: Vec<PanelStack>,
     /// The section to bring into view (the menu-bar item clicked), and a count that changes
     /// with every click so the same section can be brought back.
     pub focus: Option<&'static str>,
@@ -1361,6 +1393,7 @@ pub fn panel_data(
             exposed: 0,
             agents: None,
             cpu: None,
+            cpu_unknown: None,
             memory: None,
             cpu_history: Vec::new(),
             attention_history: Vec::new(),
@@ -1371,6 +1404,7 @@ pub fn panel_data(
             more_agents: 0,
             tools: Vec::new(),
             churn: Vec::new(),
+            stacks: Vec::new(),
             focus: state.focus,
             focus_seq: state.focus_seq,
             pinned: state.pinned,
@@ -1404,6 +1438,7 @@ pub fn panel_data(
         exposed: r.exposed,
         agents: r.ai_agents().map(|a| a.len()),
         cpu: trends.total_cpu(r),
+        cpu_unknown: cpu_unknown_reason(r),
         memory: r.ram(),
         cpu_history: trends.total.iter().copied().collect(),
         attention_history: trends.attention.iter().copied().collect(),
@@ -1437,11 +1472,23 @@ pub fn panel_data(
         top_agents: agents.into_iter().take(PANEL_AGENTS).map(&row).collect(),
         tools: tools.into_iter().take(PANEL_AGENTS).map(row).collect(),
         churn: trends.churn.iter().copied().collect(),
+        stacks: Vec::new(),
         focus: state.focus,
         focus_seq: state.focus_seq,
         pinned: state.pinned,
         settings,
     }
+}
+
+fn cpu_unknown_reason(r: &Readings) -> Option<String> {
+    let agents = r.agents.as_ref()?;
+    if agents.iter().any(|a| a.cpu_known) {
+        return None;
+    }
+    agents
+        .iter()
+        .find(|a| !a.cpu_known)
+        .map(|_| holdmap_core::process::CPU_UNREADABLE.to_string())
 }
 
 #[cfg(test)]
@@ -1613,6 +1660,13 @@ mod tests {
         assert_eq!(Action::parse("combined"), Some(Action::ToggleCombined));
         assert_eq!(Action::parse("pin-panel"), Some(Action::PinPanel));
         assert_eq!(Action::parse("settings"), Some(Action::OpenSettings));
+        assert_eq!(
+            Action::parse("stack:start:/tmp/shop/.holdmap.toml"),
+            Some(Action::ReviewStack {
+                file: "/tmp/shop/.holdmap.toml".into(),
+                action: "start".into(),
+            })
+        );
         assert_eq!(Action::parse("dock"), Some(Action::ToggleDock));
         assert_eq!(Action::parse("notify"), Some(Action::ToggleNotify));
         assert_eq!(Action::parse("theme:dark"), Some(Action::SetTheme("dark")));

@@ -53,7 +53,9 @@ fn nothing_without_a_scan_or_report() {
 fn port_rules_need_only_the_scan() {
     let c = case();
     let items = attention(Some(&c.entries), None, vec![]);
-    assert!(items.iter().all(|i| i.rule == RuleId::ExposedPort));
+    assert!(items
+        .iter()
+        .all(|i| i.rule == RuleId::ExposedPort || i.rule == RuleId::Leftover));
     assert!(!items.is_empty());
 }
 

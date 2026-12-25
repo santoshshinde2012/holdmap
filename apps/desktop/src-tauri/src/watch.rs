@@ -58,6 +58,18 @@ pub fn spawn(app: AppHandle) {
                             .title(title(ev))
                             .body(ev.summary())
                             .show();
+                        let entry_id = match ev {
+                            holdmap_core::events::PortEvent::Opened { entry }
+                            | holdmap_core::events::PortEvent::Closed { entry } => {
+                                Some(entry.id.clone())
+                            }
+                            holdmap_core::events::PortEvent::Conflict { entries, .. } => {
+                                entries.first().map(|e| e.id.clone())
+                            }
+                        };
+                        if let Ok(mut last) = state.last_notification.lock() {
+                            *last = entry_id;
+                        }
                     }
                 }
                 let win = app.get_webview_window("main");

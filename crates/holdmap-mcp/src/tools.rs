@@ -370,10 +370,13 @@ pub(super) fn call(
             let report = e.agents_with_capabilities();
             let extra =
                 holdmap_analyzers::needs::insight_items(&analyzer_service().insights(), &report);
-            let items = holdmap_core::attention::attention(
+            let changed = holdmap_analyzers::needs::trust_changes(&report);
+            let items = holdmap_core::attention::attention_with(
                 Some(&e.snapshot().entries),
                 Some(&report),
                 extra,
+                0,
+                &changed,
             );
             Ok(crate::needs::result(&items))
         }

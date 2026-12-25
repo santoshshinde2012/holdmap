@@ -94,7 +94,7 @@ export interface AgentFlowProps {
   onstartrecording?: () => Promise<void>;
   onstoprecording?: () => Promise<void>;
   onclearactivity?: () => Promise<void>;
-  onactivitysetup?: (provider: "codex" | "claude") => Promise<string>;
+  onactivitysetup?: (provider: "codex" | "claude" | "gemini" | "copilot") => Promise<string>;
   onclearquery?: () => void;
 }
 

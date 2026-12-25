@@ -7,6 +7,7 @@
   import { skillCounts, skillFolder } from "../../../lib/analyzers";
   import { skillChange } from "../../../lib/skill-quality";
   import { qualityStore } from "../../../lib/skill-quality-store.svelte";
+  import * as api from "../../../lib/api";
 
   // Cards select a capability. The dossier opens in the workspace sidebar (#capability-details).
   let { items, running, selectedId, onselect }: {
@@ -37,7 +38,10 @@
       <span class="owners">{[...new Set(item.owners.map(owner => owner.name))].join(" · ")} · {item.owners.length} {item.owners.length === 1 ? "process" : "processes"}</span>
       <span class="source" title={item.sourcePath}>{item.sourcePath}</span>
     </button>
-    <button type="button" class="copy" aria-label={copied === item.sourcePath ? "Copied" : `Copy path of ${item.name}`} onclick={() => copy(item.sourcePath)}><Icon name={copied === item.sourcePath ? "check" : "copy"} size={11} />{copied === item.sourcePath ? "Copied" : "Copy path"}</button>
+    <span class="card-actions">
+      {#if api.isTauri && item.owners[0]}<button type="button" class="copy" aria-label={`Show ${item.name} in folder`} onclick={() => api.revealAgentFolder(item.owners[0].id, item.sourcePath)}><Icon name="folder" size={11} />Show in folder</button>{/if}
+      <button type="button" class="copy" aria-label={copied === item.sourcePath ? "Copied" : `Copy path of ${item.name}`} onclick={() => copy(item.sourcePath)}><Icon name={copied === item.sourcePath ? "check" : "copy"} size={11} />{copied === item.sourcePath ? "Copied" : "Copy path"}</button>
+    </span>
   </div>
 {/snippet}
 
@@ -90,9 +94,10 @@
   .metadata span + span::before { content: "·"; margin: 0 6px; color: var(--faint, var(--muted)); }
   .metadata .evidence { color: var(--k); font-weight: var(--fw-medium); }
   .owners { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .source { min-width: 0; margin-top: 2px; padding: 8px 88px 0 0; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: var(--fs-mono-sm); line-height: var(--lh-mono-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .source { min-width: 0; margin-top: 2px; padding: 8px 168px 0 0; border-top: 1px solid var(--border); color: var(--muted); font-family: var(--mono); font-size: var(--fs-mono-sm); line-height: var(--lh-mono-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .kind-running .source { padding-right: 0; }
-  .copy { position: absolute; right: 10px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); cursor: pointer; }
+  .card-actions { position: absolute; right: 10px; bottom: 8px; display: inline-flex; align-items: center; gap: 8px; }
+  .copy { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; padding: 0 2px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: var(--fs-caption); line-height: var(--lh-caption); cursor: pointer; }
   .copy:hover { color: var(--text); }
   .copy:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 </style>

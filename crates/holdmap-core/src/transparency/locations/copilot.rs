@@ -12,8 +12,9 @@
 //!   `installed-plugins/`, `session-state/`, `command-history-state/`, `logs/`,
 //!   `mcp-oauth-config/`, `mcp-secrets/`; repo `.github/hooks/`, `.mcp.json`, `.github/mcp.json`)
 //!
-//! Not added: the VS Code user-profile `mcp.json` path varies by profile and is not a single
-//! documented location; `.github/agents` and `.github/skills` were not confirmed.
+//! VS Code user `mcp.json` is the documented default profile file. Named profiles live under
+//! `User/profiles/<id>/mcp.json` and are listed by the census when that folder is present.
+//! `.github/agents` and `.github/skills` were not confirmed.
 
 use super::{Base as B, Form, LocationSpec as L, Reader as R};
 use crate::agents::capabilities::{ConfigFormat, InstructionKind as I};
@@ -61,7 +62,7 @@ fn repo_instructions() -> Vec<L> {
 }
 
 /// Copilot in VS Code.
-pub(super) fn vscode() -> Vec<L> {
+pub(super) fn vscode(platform: &str) -> Vec<L> {
     let mut rows = vec![
         L::new(
             K::McpConfig,
@@ -82,6 +83,22 @@ pub(super) fn vscode() -> Vec<L> {
         )
         .read(R::Mcp(ConfigFormat::JsonCopilot)),
     ];
+    let user_base = if platform == "linux" {
+        B::XdgConfig
+    } else {
+        B::AppData
+    };
+    rows.push(
+        L::new(
+            K::McpConfig,
+            S::User,
+            user_base,
+            "Code/User/mcp.json",
+            Form::File,
+            "mcp.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonServers)),
+    );
     rows.extend(repo_instructions());
     rows
 }

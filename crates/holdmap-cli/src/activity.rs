@@ -41,7 +41,7 @@ enum ActivityCommand {
     /// Print a reviewable exporter example; never edit agent configuration automatically.
     Setup {
         #[arg(long, value_enum)]
-        provider: HookProvider,
+        provider: SetupProvider,
         /// Generate PowerShell environment assignments instead of shell exports.
         #[arg(long)]
         windows: bool,
@@ -59,11 +59,30 @@ enum HookProvider {
     Claude,
 }
 
+#[derive(ValueEnum, Clone, Copy, Debug)]
+enum SetupProvider {
+    Codex,
+    Claude,
+    Gemini,
+    Copilot,
+}
+
 impl HookProvider {
     fn provider(self) -> Provider {
         match self {
             Self::Codex => Provider::Codex,
             Self::Claude => Provider::Claude,
+        }
+    }
+}
+
+impl SetupProvider {
+    fn provider(self) -> Provider {
+        match self {
+            Self::Codex => Provider::Codex,
+            Self::Claude => Provider::Claude,
+            Self::Gemini => Provider::Gemini,
+            Self::Copilot => Provider::Copilot,
         }
     }
 }

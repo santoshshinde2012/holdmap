@@ -11,7 +11,9 @@ pub struct SetupError;
 
 impl std::fmt::Display for SetupError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("Choose Codex or Claude and use the active local recording session.")
+        formatter.write_str(
+            "Choose Codex, Claude, Gemini or Copilot and use the active local recording session.",
+        )
     }
 }
 
@@ -87,6 +89,69 @@ pub fn setup(
                 "unset OTEL_LOG_RAW_API_BODIES OTEL_EXPORTER_OTLP_COMPRESSION OTEL_EXPORTER_OTLP_TRACES_COMPRESSION\n"
             });
             output.push_str("claude\n");
+            Ok(output)
+        }
+        Provider::Gemini => {
+            let mut output = String::from(
+                "# Gemini CLI telemetry stays local. Prompts are not exported.\n\
+                 # Run in a new terminal while Holdmap recording stays open.\n\
+                 # Review existing telemetry settings before replacing exporters.\n",
+            );
+            let vars = [
+                ("GEMINI_TELEMETRY_ENABLED", "true".to_owned()),
+                ("GEMINI_TELEMETRY_TARGET", "local".to_owned()),
+                ("GEMINI_TELEMETRY_OTLP_PROTOCOL", "http".to_owned()),
+                (
+                    "GEMINI_TELEMETRY_OTLP_ENDPOINT",
+                    credentials.endpoint.clone(),
+                ),
+                (
+                    "GEMINI_TELEMETRY_OTLP_HEADERS",
+                    format!("Authorization=Bearer {}", credentials.token),
+                ),
+                ("GEMINI_TELEMETRY_LOG_PROMPTS", "false".to_owned()),
+            ];
+            for (name, value) in vars {
+                if windows {
+                    output.push_str(&format!("$env:{name} = '{value}'\n"));
+                } else {
+                    output.push_str(&format!("export {name}='{value}'\n"));
+                }
+            }
+            output.push_str("gemini\n");
+            Ok(output)
+        }
+        Provider::Copilot => {
+            let mut output = String::from(
+                "# Copilot CLI OpenTelemetry stays on this computer. Content capture stays off.\n\
+                 # Run in a new terminal while Holdmap recording stays open.\n\
+                 # Review existing telemetry settings before replacing exporters.\n",
+            );
+            let vars = [
+                ("COPILOT_OTEL_ENABLED", "true".to_owned()),
+                ("COPILOT_OTEL_EXPORTER_TYPE", "otlp-http".to_owned()),
+                ("OTEL_EXPORTER_OTLP_PROTOCOL", "http/json".to_owned()),
+                (
+                    "OTEL_EXPORTER_OTLP_ENDPOINT",
+                    credentials.endpoint.clone(),
+                ),
+                (
+                    "OTEL_EXPORTER_OTLP_HEADERS",
+                    format!("Authorization=Bearer {}", credentials.token),
+                ),
+                (
+                    "OTEL_INSTRUMENTATION_GENAI_CAPTURE_CONTENT",
+                    "NO_CONTENT".to_owned(),
+                ),
+            ];
+            for (name, value) in vars {
+                if windows {
+                    output.push_str(&format!("$env:{name} = '{value}'\n"));
+                } else {
+                    output.push_str(&format!("export {name}='{value}'\n"));
+                }
+            }
+            output.push_str("copilot\n");
             Ok(output)
         }
         _ => Err(SetupError),

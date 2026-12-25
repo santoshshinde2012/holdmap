@@ -1032,3 +1032,51 @@ fn trust_risks_schedule_and_table_formats_on_an_empty_store() {
         .failure()
         .stderr(predicate::str::contains("90 days ahead"));
 }
+
+#[test]
+fn analyzers_run_nothing_to_check_is_a_clean_note() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = dir.path().join("store");
+    let mut approve = hm();
+    approve
+        .env("HOLDMAP_HOME", &store)
+        .env("HOME", dir.path())
+        .args(["analyzers", "approve", "holdmap.osv", "--yes"]);
+    approve.assert().success();
+
+    let out = hm()
+        .env("HOLDMAP_HOME", &store)
+        .env("HOME", dir.path())
+        .args(["analyzers", "run", "holdmap.osv"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(stdout.contains("No pinned packages to check"), "{stdout}");
+    assert!(!stdout.to_lowercase().contains("failed"), "{stdout}");
+
+    let json = hm()
+        .env("HOLDMAP_HOME", &store)
+        .env("HOME", dir.path())
+        .args(["analyzers", "--json", "run", "holdmap.osv"])
+        .output()
+        .unwrap();
+    assert!(json.status.success());
+    let value: serde_json::Value = serde_json::from_slice(&json.stdout).unwrap();
+    assert_eq!(value["status"], "complete");
+    assert_eq!(value["subjects"].as_array().map(Vec::len), Some(0));
+    let notes = value["notes"].as_array().cloned().unwrap_or_default();
+    assert!(notes.iter().any(|n| n
+        .as_str()
+        .is_some_and(|s| s.contains("No pinned packages to check"))));
+
+    hm().env("HOLDMAP_HOME", dir.path().join("empty"))
+        .env("HOME", dir.path())
+        .args(["analyzers", "run", "holdmap.osv"])
+        .assert()
+        .failure();
+}

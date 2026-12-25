@@ -14,13 +14,15 @@
   import HomeSummary, { type SummaryStat } from "./HomeSummary.svelte";
   import AgentCards from "./AgentCards.svelte";
   import NeedsList from "./NeedsList.svelte";
+  import ChangeTimeline from "./ChangeTimeline.svelte";
+  import StackPanel from "./StackPanel.svelte";
   import PortMenu from "./PortMenu.svelte";
   import { attention, attentionAgent, overview, type AttentionItem } from "../../lib/home";
   import { agentColors, agentMatches } from "../../lib/agents";
   import { prefGetBoolean, prefSet } from "../../lib/prefs";
   import type { AgentJump } from "../../lib/agent-jump";
   import type { AgentsReport, PortEntry } from "../../lib/types";
-  let { entries, report, inventory = false, now = Date.now(), query = "", onopenagent, onopenentry, onview, onsecurity, oninventory, onstopentry, onstopagent, selectedAgent = null, onselectagent, agentsError = null, onretryagents }: {
+  let { entries, report, inventory = false, now = Date.now(), query = "", onopenagent, onopenentry, onview, onsecurity, oninventory, onstopentry, onstopagent, selectedAgent = null, onselectagent, agentsError = null, onretryagents, changes = [], stacks = [], onstack }: {
     entries: PortEntry[] | null;
     report: AgentsReport | null;
     /** Whether reading agents' MCP/skills/permission files is turned on. */
@@ -44,6 +46,9 @@
     /** Why the agents lookup failed, while there's no report to show. */
     agentsError?: string | null;
     onretryagents?: () => void;
+    changes?: { at: number; text: string; entryId?: string; agentId?: string }[];
+    stacks?: api.StackView[];
+    onstack?: (file: string, action: "start" | "stop" | "restart") => void;
   } = $props();
 
   const o = $derived(overview(entries, report));
@@ -51,8 +56,9 @@
   $effect(() => { if (!trustStore.report) void trustStore.load(); });
   const trustAlerts = $derived(trustStore.alerting);
   const trustChanged = $derived(trustAlerts.filter((s) => s.state === "changed").length);
+  const trustFacts = $derived(trustAlerts.filter((s) => s.state === "changed").map((s) => ({ id: s.subject.id, name: s.subject.name, kind: "skill" as const, agentId: report?.agents.find((a) => s.subject.agents.includes(a.product))?.id ?? null })));
   function openSkills() { onsecurity?.(); securityTab.value = "skills"; }
-  const quick = $derived(attention(entries, report, insightsStore.insights));
+  const quick = $derived(attention(entries, report, insightsStore.insights, undefined, trustFacts));
   let decided = $state<{ from: AttentionItem[]; items: AttentionItem[] } | null>(null);
   const needs = $derived(decided && decided.from === quick ? decided.items : quick);
   $effect(() => {
@@ -144,6 +150,8 @@
       {:else}
         <p class="clear wait" aria-busy="true">…</p>
       {/if}
+      <ChangeTimeline events={changes ?? []} {onopenentry} {onopenagent} />
+      <StackPanel stacks={stacks ?? []} onreview={onstack} />
     </div>
     {#if sideOpen}
     <aside class="side" aria-label="Side panels">

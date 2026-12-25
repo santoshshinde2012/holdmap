@@ -9,6 +9,7 @@ describe("tray panel", () => {
     expect(cpuParts(7.4)).toEqual({ value: "7.4", unit: "%" });
     // Not measured yet: an ellipsis, never 0.
     expect(cpuParts(null)).toEqual({ value: "…", unit: "" });
+    expect(cpuParts(null, "The system doesn't let holdmap read CPU time for another user's process.")).toEqual({ value: "The system doesn't let holdmap read CPU time for another user's process.", unit: "" });
   });
 
   it("scales the history chart to a readable top, at least the floor", () => {

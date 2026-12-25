@@ -5,7 +5,7 @@
 
 use holdmap_analyzers::Insights;
 use holdmap_core::agents::AgentsReport;
-use holdmap_core::attention::{attention, AttentionItem};
+use holdmap_core::attention::AttentionItem;
 use holdmap_core::model::PortEntry;
 
 /// The sorted "needs you" items for what the window shows.
@@ -27,7 +27,10 @@ pub(crate) fn items(
         (Some(i), Some(r)) => holdmap_analyzers::needs::insight_items(i, r),
         _ => Vec::new(),
     };
-    attention(entries, report, extra)
+    let changed = report
+        .map(holdmap_analyzers::needs::trust_changes)
+        .unwrap_or_default();
+    holdmap_core::attention::attention_with(entries, report, extra, 0, &changed)
 }
 
 #[cfg(test)]
@@ -52,8 +55,9 @@ mod tests {
             "../../../../crates/holdmap-core/tests/fixtures/attention_case.json"
         ))
         .unwrap();
+        let extra = holdmap_analyzers::needs::insight_items(&c.insights, &c.report);
         assert_eq!(
-            items(Some(&c.entries), Some(&c.report), Some(&c.insights)),
+            holdmap_core::attention::attention(Some(&c.entries), Some(&c.report), extra),
             c.expected
         );
     }

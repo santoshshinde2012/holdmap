@@ -15,6 +15,9 @@ notes for each version.
 - **Loads, Good, or Best.** Opening a skill, the skill list, Security → Skills, `holdmap analyzers quality`, and MCP `list_skill_quality` say whether a loader would accept the file. A skill on an agent that is not running is included.
 - **Each metric names the edit.** The checks are grouped as what must load, what lets an agent choose the skill, and what makes the writing best. A metric that still needs a change says what to edit.
 - **Repository skills stay separate.** Skills in a repository are listed apart from skills on the account. Folder trust and analyzer findings sit beside the score. Quality does not change trust, findings, or the risk score. [Analyzers](../analyzers/).
+- **Needs you is wider.** Leftover dev servers, rising agent RAM, and skills or MCP configs that changed since they were last trusted join the same list on Home, the tray, the terminal UI, `holdmap needs` and MCP.
+- **What changed, and stacks.** Home shows recent port, agent and trust changes. Project stacks from `.holdmap.toml` show service status on Home and the tray, with a reviewed Start, Stop or Restart.
+- **Recording setup.** Flow setup and `holdmap activity setup` include Gemini CLI and Copilot beside Codex and Claude.
 
 ## 0.14.0
 

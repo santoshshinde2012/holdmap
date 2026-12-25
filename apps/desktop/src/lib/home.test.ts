@@ -89,7 +89,7 @@ describe("overview rail and actions", () => {
   it("offers a stop plan only where stopping is the usual fix", () => {
     const items = attention(entries, mockAgents(undefined, true));
     for (const i of items) {
-      if (i.rule === "exposed" || i.rule === "exposed-port") expect(i.stop).toBeTruthy();
+      if (i.rule === "exposed" || i.rule === "exposed-port" || i.rule === "leftover") expect(i.stop).toBeTruthy();
       else expect(i.stop).toBeUndefined();
     }
   });

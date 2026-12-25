@@ -18,6 +18,8 @@ const FIXTURE = resolve(__dirname, "../../../../crates/holdmap-core/tests/fixtur
 function makeCase(): { entries: PortEntry[]; report: AgentsReport; insights: Insights } {
   const entries = mockDevServers();
   const report = structuredClone(mockAgents(undefined, true));
+  // The shared case stays on scan facts; rising RAM is covered by the dedicated rule tests.
+  report.memory = [];
   const [first, second] = report.agents;
   first.capabilities!.settings = [
     ...(first.capabilities!.settings ?? []),
@@ -42,6 +44,6 @@ describe("needs-you parity with Rust", () => {
     const { entries, report, insights, expected } = JSON.parse(readFileSync(FIXTURE, "utf8"));
     const items = attention(entries, report, insights);
     expect(items).toEqual(expected);
-    expect(new Set(items.map((i) => i.rule))).toEqual(new Set(["exposed", "root", "elevated", "settings", "unpinned", "exposed-port", "analyzer"]));
+    expect(new Set(items.map((i) => i.rule))).toEqual(new Set(["exposed", "root", "elevated", "settings", "unpinned", "exposed-port", "leftover", "analyzer"]));
   });
 });

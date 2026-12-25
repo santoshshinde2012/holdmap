@@ -109,16 +109,27 @@ function noSkillsNote(report: AgentsReport): string {
   return `No skills to check: ${what}. Add a skill folder with a SKILL.md to have it scanned.`;
 }
 
-function osvPackages(report: AgentsReport) {
+/** Pinned npm and PyPI packages the demo OSV run would check, matching the app projector. */
+export function osvPackages(report: AgentsReport) {
   const out = new Map<string, { ecosystem: string; name: string; version: string; agents: string[] }>();
   for (const a of inventories(report)) {
     for (const s of a.capabilities?.mcp_servers ?? []) {
       const spec = s.launch?.package;
-      if (demoOsvEmpty || !spec || !s.launch?.pinned || s.launch.runner !== "npx") continue;
-      const at = spec.lastIndexOf("@");
-      if (at <= 0) continue;
-      const key = spec;
-      const entry = out.get(key) ?? { ecosystem: "npm", name: spec.slice(0, at), version: spec.slice(at + 1), agents: [] };
+      if (demoOsvEmpty || !spec || !s.launch?.pinned) continue;
+      let ecosystem = "npm", name = "", version = "";
+      if (s.launch.runner === "npx") {
+        const at = spec.lastIndexOf("@");
+        if (at <= 0) continue;
+        name = spec.slice(0, at); version = spec.slice(at + 1);
+      } else if (s.launch.runner === "uvx") {
+        const sep = spec.includes("==") ? "==" : spec.includes("@") ? "@" : "";
+        if (!sep) continue;
+        const [pkg, ver] = spec.split(sep);
+        if (!pkg || !ver) continue;
+        ecosystem = "PyPI"; name = pkg; version = ver;
+      } else continue;
+      const key = `${ecosystem}:${spec}`;
+      const entry = out.get(key) ?? { ecosystem, name, version, agents: [] };
       if (!entry.agents.includes(a.product)) entry.agents.push(a.product);
       out.set(key, entry);
     }
@@ -350,12 +361,12 @@ export class DemoAnalyzers {
         skills.set(dir, entry);
       }
     }
-    const unpinned = inventories(report).flatMap((a) => (a.capabilities?.mcp_servers ?? []).filter((s) => s.launch && s.launch.pinned === false && s.launch.runner === "npx").map((s) => `${s.name} (${s.launch?.package}) is not pinned to a version, so it was not checked.`));
+    const unpinned = inventories(report).flatMap((a) => (a.capabilities?.mcp_servers ?? []).filter((s) => s.launch && s.launch.pinned === false && (s.launch.runner === "npx" || s.launch.runner === "uvx")).map((s) => `${s.name} (${s.launch?.package}) is not pinned to a version, so it was not checked.`));
     return {
       analyzer: this.view(id),
       command: builtin ? null : ["skillspector", "scan", "<copy of the skill folder>", "--format", "json", "--no-llm", "--output", "<private report file>"],
       subjects: builtin
-        ? packages.map((p) => ({ subject: { id: `package:npm/${p.name}@${p.version}`, kind: "package", name: `${p.name}@${p.version}`, agents: p.agents }, input: `npm ${p.name} ${p.version}` }))
+        ? packages.map((p) => ({ subject: { id: `package:${p.ecosystem}/${p.name}@${p.version}`, kind: "package", name: `${p.name}@${p.version}`, agents: p.agents }, input: `${p.ecosystem} ${p.name} ${p.version}` }))
         : [...skills.values()].sort((a, b) => a.input.localeCompare(b.input)),
       skipped: builtin ? [...new Set(unpinned)] : [],
       payload: builtin ? [JSON.stringify({ queries: packages.map((p) => ({ package: { ecosystem: p.ecosystem, name: p.name }, version: p.version })) })] : [],

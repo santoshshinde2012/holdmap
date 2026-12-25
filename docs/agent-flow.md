@@ -104,6 +104,8 @@ export HOLDMAP_ACTIVITY_ENDPOINT='http://127.0.0.1:PORT'
 export HOLDMAP_ACTIVITY_TOKEN='TOKEN_FROM_ACTIVITY_SERVE'
 holdmap activity setup --provider codex
 holdmap activity setup --provider claude
+holdmap activity setup --provider gemini
+holdmap activity setup --provider copilot
 holdmap activity snapshot --json
 holdmap mcp --record-activity
 ```

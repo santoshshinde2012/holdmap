@@ -82,6 +82,8 @@ fn otlp_provider(resource: &Attributes<'_>, scope: Option<&str>) -> Provider {
     match attr_text(resource, "service.name").or(scope).unwrap_or("") {
         "codex" | "codex_cli" | "codex-cli" | "codex_rs" => Provider::Codex,
         "claude_code" | "claude-code" | "claude-code-cli" => Provider::Claude,
+        "gemini" | "gemini-cli" | "gemini_cli" => Provider::Gemini,
+        "github-copilot" | "copilot" | "copilot-cli" => Provider::Copilot,
         "holdmap" => Provider::Holdmap,
         _ => Provider::OpenTelemetry,
     }

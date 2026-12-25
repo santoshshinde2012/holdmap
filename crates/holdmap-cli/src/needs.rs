@@ -5,7 +5,7 @@
 use crate::style::{self, dim, paint, S};
 use anyhow::{Context, Result};
 use clap::Args;
-use holdmap_core::attention::{attention, AttentionItem, Urgency};
+use holdmap_core::attention::{AttentionItem, Urgency};
 use holdmap_core::{Engine, ScanOptions};
 
 #[derive(Args, Debug)]
@@ -27,7 +27,14 @@ pub fn run(a: &NeedsArgs, docker: bool) -> Result<u8> {
     let report = e.agents_with_capabilities();
     let extra =
         holdmap_analyzers::needs::insight_items(&crate::analyzers::service().insights(), &report);
-    let items = attention(Some(&e.snapshot().entries), Some(&report), extra);
+    let changed = holdmap_analyzers::needs::trust_changes(&report);
+    let items = holdmap_core::attention::attention_with(
+        Some(&e.snapshot().entries),
+        Some(&report),
+        extra,
+        0,
+        &changed,
+    );
     if a.json {
         println!("{}", serde_json::to_string_pretty(&items)?);
     } else {

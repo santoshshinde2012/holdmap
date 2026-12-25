@@ -349,7 +349,7 @@ mod tests {
         app.tab = Tab::Ports;
         app.searching = false;
         app.on_key(key(KeyCode::BackTab));
-        assert_eq!(app.tab, Tab::Agents);
+        assert_eq!(app.tab, Tab::Needs);
         app.on_key(key(KeyCode::Tab));
         assert_eq!(app.tab, Tab::Ports);
         app.on_key(key(KeyCode::Tab));

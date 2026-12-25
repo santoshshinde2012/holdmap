@@ -175,6 +175,8 @@ pub(super) fn provider_label(provider: Provider) -> &'static str {
     match provider {
         Provider::Codex => "codex",
         Provider::Claude => "claude",
+        Provider::Gemini => "gemini",
+        Provider::Copilot => "copilot",
         Provider::OpenTelemetry => "opentelemetry",
         Provider::Holdmap => "holdmap",
     }

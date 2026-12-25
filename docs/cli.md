@@ -467,7 +467,7 @@ Print a reviewable exporter example; never edit agent configuration automaticall
 Usage: holdmap activity setup [OPTIONS] --provider <PROVIDER>
 
 Options:
-      --provider <PROVIDER>  [possible values: codex, claude]
+      --provider <PROVIDER>  [possible values: codex, claude, gemini, copilot]
       --windows              Generate PowerShell environment assignments instead of shell exports
       --color <COLOR>        When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible
                              values: auto, always, never]

@@ -19,7 +19,7 @@
     {#if card.network.length}<span title="Contacts {card.network.join(', ')}"><Icon name="globe" size={11} />Network</span>{:else}<span><Icon name="lock" size={11} />Offline</span>{/if}
     {#if card.lastRun}<span>{ago(card.lastRun)}{#if card.open}{" "}· {card.open} open{/if}</span>{/if}
   </div>
-  {#if step}<p class="step ph-{step.phase}" class:empty={step.phase === "done" && step.subjects === 0} role="status" data-card-step>{stepLabel(step)}</p>{/if}
+  {#if step}<p class="step ph-{step.phase}" class:empty={step.phase === "done" && step.subjects === 0} role="status" data-card-step>{stepLabel(step)}</p>{#if step.notes?.length}<details class="why"><summary>Why?</summary><ul>{#each step.notes as note}<li>{note}</li>{/each}</ul></details>{/if}{/if}
   <div class="foot">
     <Button size="sm" variant={card.action === "run" ? "primary" : "secondary"} icon={card.action === "run" ? "play" : card.action === "install" ? "download" : undefined} loading={busy} {disabled} onclick={onaction} aria-label="{card.actionLabel.replace('…', '')} {card.name}">{card.actionLabel}</Button>
     {#if onpipeline}<Button size="sm" variant="ghost" icon="branch" onclick={onpipeline} aria-label="Pipeline for {card.name}">Pipeline</Button>{/if}

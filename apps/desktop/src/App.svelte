@@ -26,7 +26,8 @@
   import { ShutdownFlow, type ShutdownIntent, type ShutdownSource } from "./lib/shutdown-flow.svelte";
   import PinDialog from "./components/PinDialog.svelte";
   import RemoteDialog from "./components/RemoteDialog.svelte";
-  import { Dialog, IconButton, Splitter } from "./components/ui";
+  import { Button, Dialog, IconButton, Splitter } from "./components/ui";
+  import { trustStore } from "./lib/trust-store.svelte";
   import { restartRootPid, type DetailTab } from "./lib/detail";
   import { THEME_ICON, THEME_LABEL, type SettingsActions, type SettingsModel, type SettingsSection, type HotkeyPreset } from "./lib/settings";
   import ConfirmDialog, { type Phase } from "./components/ConfirmDialog.svelte";
@@ -142,12 +143,54 @@
   });
   let AgentsView = $state<typeof import("./components/AgentsView.svelte").default | null>(null);
   let agentsReport = $state.raw<AgentsReport | null>(null);
+  let homeChanges = $state<{ at: number; text: string; entryId?: string; agentId?: string }[]>([]);
+  let homeStacks = $state<api.StackView[]>([]);
+  let stackReview = $state<{ file: string; action: "start" | "stop" | "restart"; plan: api.StackPlan; busy: boolean } | null>(null);
+  let seenTrust = $state<Set<string>>(new Set());
+  function noteChange(text: string, extra: { entryId?: string; agentId?: string } = {}) {
+    homeChanges = [{ at: Date.now(), text, ...extra }, ...homeChanges].slice(0, 12);
+  }
+  async function loadStacks() { try { homeStacks = await api.stacks(); } catch { homeStacks = []; } }
+  async function reviewStack(file: string, action: "start" | "stop" | "restart") {
+    try {
+      const plan = await api.stackPlan(file, action);
+      stackReview = { file, action, plan, busy: false };
+    } catch (e) { toast("error", "Couldn't review that stack", String(e)); }
+  }
+  async function confirmStack() {
+    if (!stackReview) return;
+    stackReview = { ...stackReview, busy: true };
+    try {
+      const result = await api.stackRun(stackReview.file, stackReview.action);
+      toast("info", `${result.name}: ${result.action}`, result.lines.join(" · "));
+      stackReview = null;
+      void loadStacks();
+      void refresh();
+    } catch (e) {
+      toast("error", "Couldn't run that stack", String(e));
+      if (stackReview) stackReview = { ...stackReview, busy: false };
+    }
+  }
   /** One selected agent for every Agents surface; injected into the views. */
   const agentSelection = createAgentSelection();
   const selectedAgent = $derived(agentSelection.id);
   /** `#agent=<id or name>` waiting for the first agents report. */
   let agentLink = parseAgentHash(globalThis.location?.hash ?? "");
   if (agentLink) prefs.view = "agents";
+  $effect(() => {
+    const changed = (trustStore.report?.skills ?? []).filter((s) => s.state === "changed");
+    if (!changed.length) return;
+    const known = untrack(() => seenTrust);
+    const fresh = changed.filter((s) => !known.has(s.subject.id));
+    if (!fresh.length) return;
+    const next = new Set(known);
+    for (const skill of fresh) {
+      next.add(skill.subject.id);
+      const agentId = untrack(() => agentsReport)?.agents.find((a) => skill.subject.agents.includes(a.product))?.id;
+      noteChange(`${skill.subject.name} skill changed since you trusted it`, agentId ? { agentId } : {});
+    }
+    seenTrust = next;
+  });
   // The selected agent is the URL's #agent=… while Agents is open, so a reload or a shared link reopens it.
   $effect(() => {
     const want = prefs.view === "agents" ? agentHash(selectedAgent) : "";
@@ -291,7 +334,7 @@
   // Agents and small graph canvases use the existing modal details drawer.
   const showDrawer = $derived(!!selected && (prefs.view === "graph" ? graphDetailsDrawer && graphDetailsOpen : (narrow || prefs.view === "agents") && drawerOpen));
   /** Any overlay that owns the keyboard (they stop key events themselves; this is a backstop). */
-  const otherModalOpen: boolean = $derived(!!confirm || !!pendingReview || showHelp || showHistory || showPalette || showSettings || shutdown.visible || showSchedules || showRemote || !!pinDialog || showDrawer || !!capture.dialog);
+  const otherModalOpen: boolean = $derived(!!confirm || !!pendingReview || !!stackReview || showHelp || showHistory || showPalette || showSettings || shutdown.visible || showSchedules || showRemote || !!pinDialog || showDrawer || !!capture.dialog);
   const modalOpen: boolean = $derived(otherModalOpen || snapshotCaptureState.open || snapshotCaptureState.busy);
   const scanMs = $derived(Math.min(60, Math.max(1, config?.scan_interval_secs ?? 4)) * 1000);
 
@@ -388,7 +431,15 @@
 
   const pullAgents = createAgentReportLoader(api.agents, () => agentsReport, (report) => {
     if (disposed) return;
+    const previous = agentsReport;
     agentsReport = share(agentsReport, report);
+    if (previous) {
+      const before = new Set(previous.agents.map((a) => a.id));
+      const after = new Set(agentsReport.agents.map((a) => a.id));
+      for (const agent of agentsReport.agents) if (!before.has(agent.id)) noteChange(`${agent.name} started`, { agentId: agent.id });
+      for (const agent of previous.agents) if (!after.has(agent.id)) noteChange(`${agent.name} exited`, { agentId: agent.id });
+    }
+    void loadStacks();
     void insightsStore.afterAgents();
     agentSelection.reconcile(agentsReport.agents);
     if (agentLink) {
@@ -1319,6 +1370,8 @@
       toast("info", "holdmap recovered from a UI glitch", why);
     }
     refresh();
+    void loadStacks();
+    void trustStore.load();
     loadSchedules();
     void insightsStore.refresh();
     // Scheduled scans (off until confirmed in Settings) run only while this window is open.
@@ -1367,6 +1420,7 @@
       api.onEvent<api.TrayStatus>("tray-status", noteTrayStatus),
       api.onEvent("refresh", () => refresh()),
       api.onEvent("stop-all-dev", () => { if (!confirm) requestStopAllDev(); }),
+      api.onEvent<{ file: string; action: "start" | "stop" | "restart" }>("review-stack", (req) => { void reviewStack(req.file, req.action); }),
       api.onEvent<{ version: string; notes: string | null }>("update-available", (u) => {
         update = u.version;
         toast("info", `holdmap ${u.version} is available`, "Install it from here or the command palette; the app restarts.", { label: "Install and restart", run: installUpdate });
@@ -1374,8 +1428,15 @@
       api.onEvent<PortEvent[]>("port-events", (evs) => {
         for (const ev of evs) {
           if (ev.event === "conflict") toast("error", `Port conflict on :${ev.port}`, ev.entries.map((x) => `${title(x)} on ${x.addresses.join("/")}`).join(" vs "));
+          const text = ev.event === "opened" ? `:${ev.entry.port} opened · ${title(ev.entry)}` : ev.event === "closed" ? `:${ev.entry.port} closed · ${title(ev.entry)}` : `Conflict on :${ev.port}`;
+          const entryId = ev.event === "conflict" ? ev.entries[0]?.id : ev.entry.id;
+          noteChange(text, { entryId });
         }
         // The snapshot these events came from follows as a `snapshot` push.
+      }),
+      api.onEvent<{ entryId?: string; agentId?: string }>("notification-open", (target) => {
+        if (target.entryId) openEntryById(target.entryId);
+        else if (target.agentId) openAgent(target.agentId);
       }),
       api.onEvent<Snapshot>("snapshot", (s) => {
         pushed = true;
@@ -1488,6 +1549,7 @@
       </div>
     {:else if prefs.view === "home"}
       <HomeView entries={snapshot?.entries ?? null} report={agentsReport} query={homeQuery} agentsError={agentsError ?? (agentsReport ? null : error)} onretryagents={() => refresh(true)} inventory={prefs.inventoryOn} now={snapshot?.taken_at_ms ?? Date.now()} onopenagent={openAgent} {selectedAgent} onselectagent={(id) => agentSelection.select(id, agentsReport?.agents)}
+        changes={homeChanges} stacks={homeStacks} onstack={reviewStack}
         onstopentry={(id) => { const e = snapshot?.entries.find((x) => x.id === id); if (e) void requestStop(e, false); }} onstopagent={(id) => void requestStopAgentPorts(id)} onopenentry={openEntryById} onview={(v) => (prefs.view = v)} onsecurity={() => { prefs.view = "agents"; prefs.agentSection = "insights"; securityTab.value = "findings"; }} oninventory={enableInventory} />
     {:else if prefs.view === "agents"}
       <div class="graph-wrap agents-wrap" data-capture-area>
@@ -1532,6 +1594,15 @@
 {#if showDrawer && selected}
   <Dialog placement="right" bare label="Details for port {selected.port}" onclose={() => { if (prefs.view === "graph") closeGraphDetails(); else drawerOpen = false; }} initialFocus="self">
     <DetailPane drawer {...detailProps} bind:tab={detailTab} onclose={() => { if (prefs.view === "graph") closeGraphDetails(); else drawerOpen = false; }} />
+  </Dialog>
+{/if}
+{#if stackReview}
+  <Dialog title="{stackReview.plan.name}: review {stackReview.action}" description="Nothing starts or stops until you confirm this plan." onclose={() => { if (!stackReview?.busy) stackReview = null; }}>
+    <ul class="stack-plan">{#each stackReview.plan.lines as line}<li>{line}</li>{/each}</ul>
+    {#snippet footer()}
+      <Button variant="ghost" disabled={stackReview?.busy} onclick={() => (stackReview = null)}>Cancel</Button>
+      <Button variant="primary" loading={stackReview?.busy} onclick={() => void confirmStack()}>Confirm {stackReview?.action}</Button>
+    {/snippet}
   </Dialog>
 {/if}
 {#if pendingReview}
@@ -1585,4 +1656,5 @@
   /* Around, never over, the part of the window being recorded. */
   .recording-area { position: fixed; z-index: 2147482000; pointer-events: none; border: 2px dashed var(--danger); border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent); }
 
+  .stack-plan { margin: 0; padding-left: 1.1em; color: var(--text-2); font-size: var(--fs-body-sm); line-height: var(--lh-body-sm); }
 </style>
