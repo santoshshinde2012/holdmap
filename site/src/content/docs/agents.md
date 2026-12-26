@@ -135,7 +135,7 @@ supported discovery locations, client adapters or tool catalogs.
 | Evidence | Where to look | What it establishes | What stays unknown |
 | --- | --- | --- | --- |
 | **Configured MCP server** | MCP & skills | A server alias was found in a supported config file, with declared transport, scope, source path and any explicit enabled flag. | Whether this running client loaded it, approved it, connected to it or called a tool. |
-| **Skill file** | MCP & skills | A `SKILL.md` file exists in a supported skill directory. Its source, scope, project relationship and folder name preserve the observed identity; optional declared name and purpose describe the file. | Whether the skill is valid, trusted, enabled, offered to the model or activated. |
+| **Skill file** | MCP & skills | A `SKILL.md` file exists in a supported skill directory. Its source, scope, project relationship and folder name preserve the observed identity; optional declared name and purpose describe the file. Opening it scores whether a loader would accept it, and whether that file is good or best. | Whether the skill is trusted, enabled, offered to the model or activated. |
 | **Running child tool** | Agent details and Flow | The OS observed a process and its parent. A known executable signature can suggest an MCP server. The process list on MCP & skills opens that agent's details screen. | Its configured alias, negotiated transport and individual calls. Connections and recorded calls stay on Flow. |
 | **Recorded usage** | Flow → Calls | A configured integration explicitly reported a tool event, MCP alias or Claude skill activation. | Uninstrumented usage, authenticated process ownership and completion of an activated skill. |
 
@@ -241,10 +241,13 @@ one-line purpose, up to 300 characters. Missing, malformed or unsafe metadata is
 presence can still be shown. The purpose is author-supplied text, not an instruction for Holdmap
 or proof that the skill behaves as described. Instruction bodies are not retained or executed.
 Only the scalar YAML `name` and `description` fields are projected as `declared_name` and
-`description`; other header fields are discarded. A strict opening/closing `---` header is
+`description`; other header fields are discarded. Opening the skill checks that `license`,
+`compatibility`, `metadata` and `allowed-tools` have the shape a loader accepts, without
+keeping their values. A strict opening/closing `---` header is
 required. Unsupported complex values for these two fields, duplicate keys, aliases, anchors,
 tags, malformed YAML or parser limits leave header metadata absent. Inspection neither expands
-aliases nor resolves includes. It does not validate the whole skill package.
+aliases nor resolves includes. Opening a skill scores whether that file would load, and whether
+it is good or best. That score does not validate the rest of the skill package.
 
 These are the supported default locations; `~` means the current account's home. Project paths
 mean observed working folders and known project roots, not arbitrary parent folders or recent
@@ -371,7 +374,8 @@ cannot report this skill event; absent records do not prove that no skill was us
   scans can omit definitions. Check the client's own config without changing file permissions
   or enabling an unknown server just to make it appear.
 - **Unknown enablement or purpose:** the file may omit an explicit switch or a safe, supported
-  YAML header. Holdmap does not resolve client policy or validate skill packages.
+  YAML header. Holdmap does not resolve client policy. Opening the skill scores the file;
+  it does not decide whether the client enabled it.
 - **Catalog not reported:** expected for file inventory, even when an MCP definition is
   present. It does not enumerate tools, establish an empty server or diagnose a connection
   failure. The Tools view explains this boundary; no catalog adapter is included.

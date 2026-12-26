@@ -58,6 +58,57 @@ pub fn spawn(app: AppHandle) {
                             .title(title(ev))
                             .body(ev.summary())
                             .show();
+                        let entry_id = match ev {
+                            holdmap_core::events::PortEvent::Opened { entry }
+                            | holdmap_core::events::PortEvent::Closed { entry } => {
+                                Some(entry.id.clone())
+                            }
+                            holdmap_core::events::PortEvent::Conflict { entries, .. } => {
+                                entries.first().map(|e| e.id.clone())
+                            }
+                        };
+                        if let (Some(entry_id), Ok(mut last)) =
+                            (entry_id, state.last_notification.lock())
+                        {
+                            *last = Some((entry_id, std::time::Instant::now()));
+                        }
+                    }
+                    for ev in &events {
+                        let (kind, text, port, name, entry_id) = match ev {
+                            holdmap_core::events::PortEvent::Opened { entry } => (
+                                holdmap_core::changes::ChangeKind::Port,
+                                format!(":{} opened · {}", entry.port, entry.label),
+                                Some(entry.port),
+                                Some(entry.label.clone()),
+                                Some(entry.id.clone()),
+                            ),
+                            holdmap_core::events::PortEvent::Closed { entry } => (
+                                holdmap_core::changes::ChangeKind::Port,
+                                format!(":{} closed · {}", entry.port, entry.label),
+                                Some(entry.port),
+                                Some(entry.label.clone()),
+                                Some(entry.id.clone()),
+                            ),
+                            holdmap_core::events::PortEvent::Conflict { port, entries, .. } => (
+                                holdmap_core::changes::ChangeKind::Port,
+                                format!("Conflict on :{port}"),
+                                Some(*port),
+                                entries.first().map(|e| e.label.clone()),
+                                entries.first().map(|e| e.id.clone()),
+                            ),
+                        };
+                        let _ = holdmap_core::changes::append(
+                            state.store.dir(),
+                            holdmap_core::changes::ChangeEvent {
+                                at_ms: holdmap_core::util::now_ms(),
+                                kind,
+                                text,
+                                port,
+                                name,
+                                entry_id,
+                                agent_id: None,
+                            },
+                        );
                     }
                 }
                 let win = app.get_webview_window("main");

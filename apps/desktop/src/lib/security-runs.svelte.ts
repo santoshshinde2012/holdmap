@@ -57,6 +57,7 @@ export class SecurityRuns {
           step.findings = r.findings?.length ?? null;
           step.subjects = r.subjects?.length ?? null;
           step.detail = step.phase === "done" && step.subjects === 0 ? r.notes?.[0] ?? null : null;
+          step.notes = step.phase === "done" && step.subjects === 0 ? (r.notes ?? []).slice(1) : [];
         } catch (e) {
           step.phase = this.cancelRequested ? "cancelled" : "failed";
           step.note = this.cancelRequested ? null : String(e instanceof Error ? e.message : e);

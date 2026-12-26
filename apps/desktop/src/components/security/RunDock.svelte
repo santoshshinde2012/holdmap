@@ -43,6 +43,7 @@
             <span class="dot" aria-hidden="true"></span>
             <span class="nm">{s.name}</span>
             <span class="lbl">{stepLabel(s)}</span>
+            {#if s.notes?.length}<details class="why"><summary>Why?</summary><ul>{#each s.notes as note}<li>{note}</li>{/each}</ul></details>{/if}
             {#if s.phase === "running" && s.event?.agents.length}<span class="ag">for {s.event.agents.join(", ")}</span>{/if}
           </li>
         {/each}

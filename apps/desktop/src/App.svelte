@@ -26,7 +26,8 @@
   import { ShutdownFlow, type ShutdownIntent, type ShutdownSource } from "./lib/shutdown-flow.svelte";
   import PinDialog from "./components/PinDialog.svelte";
   import RemoteDialog from "./components/RemoteDialog.svelte";
-  import { Dialog, IconButton, Splitter } from "./components/ui";
+  import { Button, Dialog, IconButton, Splitter } from "./components/ui";
+  import { trustStore } from "./lib/trust-store.svelte";
   import { restartRootPid, type DetailTab } from "./lib/detail";
   import { THEME_ICON, THEME_LABEL, type SettingsActions, type SettingsModel, type SettingsSection, type HotkeyPreset } from "./lib/settings";
   import ConfirmDialog, { type Phase } from "./components/ConfirmDialog.svelte";
@@ -75,6 +76,23 @@
   let manualRefresh = $state(false);
   let filters = $state<Filters>({ query: "", all: false, proto: "any", dev: false, mine: false, exposed: false });
   let selectedId = $state<string | null>(null);
+  let pickedPorts = $state<Set<string>>(new Set());
+  let homeChanges = $state<import("./lib/changes").ChangeEvent[]>([]);
+  let savedViews = $state<{ name: string; filters: Filters; sort: import("./lib/port-list").Sort }[]>(JSON.parse(prefGet("list.views") ?? "[]"));
+  function saveCurrentView() {
+    const name = filters.exposed ? "Exposed" : filters.dev ? "Dev servers" : "Current filters";
+    savedViews = [...savedViews.filter((v) => v.name !== name), { name, filters: { ...filters }, sort: prefs.sort }];
+    prefSet("list.views", JSON.stringify(savedViews));
+  }
+  function applySavedView(name: string) {
+    const view = savedViews.find((v) => v.name === name);
+    if (!view) return;
+    filters = { ...view.filters };
+    prefs.sort = view.sort;
+    prefs.view = "list";
+  }
+  const freshIds = $derived(new Set(homeChanges.filter((e) => e.kind === "port" && Date.now() - e.at < 5 * 60_000 && e.entryId).map((e) => e.entryId!)));
+  const conflictPorts = $derived(new Set(homeChanges.filter((e) => /conflict/i.test(e.text) && e.port).map((e) => e.port!)));
   // Details are stale-while-revalidate: the last value stays on screen while each scan
   // refreshes it in the background, and the skeleton only shows on a port's first load.
   let explanations = $state.raw<Record<number, Explanation>>({});
@@ -142,12 +160,60 @@
   });
   let AgentsView = $state<typeof import("./components/AgentsView.svelte").default | null>(null);
   let agentsReport = $state.raw<AgentsReport | null>(null);
+  let homeStacks = $state<api.StackView[]>([]);
+  let stackReview = $state<{ file: string; action: "start" | "stop" | "restart"; plan: api.StackPlan; busy: boolean } | null>(null);
+  let seenTrust = $state<Set<string>>(new Set());
+  function noteChange(text: string, extra: { entryId?: string; agentId?: string; kind?: import("./lib/changes").ChangeKind; port?: number; name?: string } = {}) {
+    const event = { at: Date.now(), text, kind: extra.kind ?? (extra.agentId ? "agent" as const : extra.entryId ? "port" as const : "skill" as const), ...extra };
+    homeChanges = [event, ...homeChanges].slice(0, 40);
+    void api.recordChange(event);
+  }
+  async function loadStacks() { try { homeStacks = await api.stacks(); } catch { homeStacks = []; } }
+  async function reviewStack(file: string, action: "start" | "stop" | "restart") {
+    const stack = homeStacks.find((s) => s.file === file);
+    if (stack && !stack.trusted) {
+      toast("info", `${stack.name} is not trusted`, `${stack.trustReason ?? "The stack file failed the CLI trust check."} ${stack.file}`);
+      return;
+    }
+    try {
+      const plan = await api.stackPlan(file, action);
+      stackReview = { file, action, plan, busy: false };
+    } catch (e) { toast("error", "Couldn't review that stack", String(e)); }
+  }
+  async function confirmStack() {
+    if (!stackReview) return;
+    stackReview = { ...stackReview, busy: true };
+    try {
+      const result = await api.stackRun(stackReview.file, stackReview.action);
+      toast("info", `${result.name}: ${result.action}`, result.lines.join(" · "));
+      stackReview = null;
+      void loadStacks();
+      void refresh();
+    } catch (e) {
+      toast("error", "Couldn't run that stack", String(e));
+      if (stackReview) stackReview = { ...stackReview, busy: false };
+    }
+  }
   /** One selected agent for every Agents surface; injected into the views. */
   const agentSelection = createAgentSelection();
   const selectedAgent = $derived(agentSelection.id);
   /** `#agent=<id or name>` waiting for the first agents report. */
   let agentLink = parseAgentHash(globalThis.location?.hash ?? "");
   if (agentLink) prefs.view = "agents";
+  $effect(() => {
+    const changed = (trustStore.report?.skills ?? []).filter((s) => s.state === "changed");
+    if (!changed.length) return;
+    const known = untrack(() => seenTrust);
+    const fresh = changed.filter((s) => !known.has(s.subject.id));
+    if (!fresh.length) return;
+    const next = new Set(known);
+    for (const skill of fresh) {
+      next.add(skill.subject.id);
+      const agentId = untrack(() => agentsReport)?.agents.find((a) => skill.subject.agents.includes(a.product))?.id;
+      noteChange(`${skill.subject.name} skill changed since you trusted it`, { kind: "skill", name: skill.subject.name, ...(agentId ? { agentId } : {}) });
+    }
+    seenTrust = next;
+  });
   // The selected agent is the URL's #agent=… while Agents is open, so a reload or a shared link reopens it.
   $effect(() => {
     const want = prefs.view === "agents" ? agentHash(selectedAgent) : "";
@@ -291,7 +357,7 @@
   // Agents and small graph canvases use the existing modal details drawer.
   const showDrawer = $derived(!!selected && (prefs.view === "graph" ? graphDetailsDrawer && graphDetailsOpen : (narrow || prefs.view === "agents") && drawerOpen));
   /** Any overlay that owns the keyboard (they stop key events themselves; this is a backstop). */
-  const otherModalOpen: boolean = $derived(!!confirm || !!pendingReview || showHelp || showHistory || showPalette || showSettings || shutdown.visible || showSchedules || showRemote || !!pinDialog || showDrawer || !!capture.dialog);
+  const otherModalOpen: boolean = $derived(!!confirm || !!pendingReview || !!stackReview || showHelp || showHistory || showPalette || showSettings || shutdown.visible || showSchedules || showRemote || !!pinDialog || showDrawer || !!capture.dialog);
   const modalOpen: boolean = $derived(otherModalOpen || snapshotCaptureState.open || snapshotCaptureState.busy);
   const scanMs = $derived(Math.min(60, Math.max(1, config?.scan_interval_secs ?? 4)) * 1000);
 
@@ -388,7 +454,15 @@
 
   const pullAgents = createAgentReportLoader(api.agents, () => agentsReport, (report) => {
     if (disposed) return;
+    const previous = agentsReport;
     agentsReport = share(agentsReport, report);
+    if (previous) {
+      const before = new Set(previous.agents.map((a) => a.id));
+      const after = new Set(agentsReport.agents.map((a) => a.id));
+      for (const agent of agentsReport.agents) if (!before.has(agent.id)) noteChange(`${agent.name} started`, { agentId: agent.id, kind: "agent", name: agent.name });
+      for (const agent of previous.agents) if (!after.has(agent.id)) noteChange(`${agent.name} exited`, { agentId: agent.id, kind: "agent", name: agent.name });
+    }
+    void loadStacks();
     void insightsStore.afterAgents();
     agentSelection.reconcile(agentsReport.agents);
     if (agentLink) {
@@ -536,6 +610,16 @@
     return reviewAction(`stop for cluster ${name}`, async () => {
       const plan = await api.plan(`cluster:${name}`, false, false);
       return { entry: null, cluster: c ?? { id: name, name, kind: "workspace", detail: null, root: null, nodes: [] }, plan, force: false, allowProtected: false, phase: "confirm", log: [], report: null };
+    });
+  }
+
+  async function requestStopPicked() {
+    const list = (snapshot?.entries ?? []).filter((e) => pickedPorts.has(e.id));
+    if (list.length < 2) return;
+    if (list.length > 32) { toast("info", "Too many ports for one stop", "A batch supports up to 32 reviewed ports."); return; }
+    return reviewAction(`stop for ${list.length} selected ports`, async () => {
+      const plans = await Promise.all(list.map((entry) => api.plan(stopTarget(entry), false, false)));
+      return { entry: list[0], cluster: null, queue: list.slice(1).map((entry, i) => ({ entry, plan: plans[i + 1] })), plan: plans[0], force: false, allowProtected: false, phase: "confirm" as const, log: [], report: null };
     });
   }
 
@@ -1226,6 +1310,7 @@
     recording: { active: !!capture.session, elapsedMs: capture.elapsed, hasResult: !!capture.result, checking: capture.support.pending, supported: !!capture.support.backend },
     snapshotHasResult: snapshotCaptureState.hasResult, notify: !!config?.notify, density: prefs.density, autostart: autostartOn, graphQuery, singleKeys: prefs.singleKeyShortcuts, collapsedGroups: prefs.collapsed.size,
     agents: agentsReport?.agents.map((a) => ({ id: a.id, name: a.name, memory_bytes: a.memory_bytes, place: agentPlace(a, agentsReport!.agents), stoppable: stoppableEntries(a, snapshot?.entries ?? []).length > 0 })),
+    needs: [], stacks: homeStacks.map((s) => ({ file: s.file, name: s.name, trusted: s.trusted })), changes: homeChanges, views: savedViews,
   }, {
     stopCluster: (name) => void requestClusterStop(name), stopAllDev: () => void requestStopAllDev(), installUpdate: () => void installUpdate(), togglePin: (e) => void togglePin(e),
     goToPort: (e) => { prefs.view = "list"; clearFilters(); selectEntry(e); }, stop: (e) => void requestStop(e, false), openInBrowser: (e) => void open(e),
@@ -1238,6 +1323,9 @@
     toggleDensity: () => { prefs.density = prefs.density === "compact" ? "comfortable" : "compact"; }, toggleAutostart: () => void toggleAutostart(), clearGraphQuery: () => (graphQuery = ""), expandGroups: () => (prefs.collapsed = new Set()),
     go: (v) => { if (v === "home") prefs.view = "home"; else { prefs.view = "agents"; prefs.agentSection = v; } },
     openAgent: (id) => openAgent(id), stopAgent: (id) => void requestStopAgentPorts(id),
+    reviewStack: (file, action) => void reviewStack(file, action),
+    openChange: (entryId, agentId) => { if (entryId) openEntryById(entryId); else if (agentId) openAgent(agentId); },
+    applyView: (name) => applySavedView(name),
   }));
 
   function onKey(e: KeyboardEvent) {
@@ -1319,6 +1407,9 @@
       toast("info", "holdmap recovered from a UI glitch", why);
     }
     refresh();
+    void loadStacks();
+    void api.listChanges().then((rows) => { if (rows.length) homeChanges = rows.map((e) => ({ ...e, at: e.at_ms ?? e.at, entryId: e.entry_id ?? e.entryId, agentId: e.agent_id ?? e.agentId })); }).catch(() => {});
+    void trustStore.load();
     loadSchedules();
     void insightsStore.refresh();
     // Scheduled scans (off until confirmed in Settings) run only while this window is open.
@@ -1344,6 +1435,10 @@
     const unlisten: Promise<() => void>[] = [
       api.onEvent<{ target: string; line: string }>("stop-progress", (p) => { if (confirm) confirm.log = [...confirm.log, p.line]; }),
       api.onEvent<ScheduledAction[]>("schedules-changed", (items) => { schedulesSequence++; schedulesLoading = false; schedulesError = null; acceptSchedules(items, true); }),
+      api.onEvent<number>("review-stop", (port) => {
+        const entry = snapshot?.entries.find((e) => e.port === port);
+        if (entry) void requestStop(entry, false);
+      }),
       api.onEvent<number>("focus-port", async (port) => {
         await refresh();
         clearFilters();
@@ -1367,6 +1462,7 @@
       api.onEvent<api.TrayStatus>("tray-status", noteTrayStatus),
       api.onEvent("refresh", () => refresh()),
       api.onEvent("stop-all-dev", () => { if (!confirm) requestStopAllDev(); }),
+      api.onEvent<{ file: string; action: "start" | "stop" | "restart" }>("review-stack", (req) => { void reviewStack(req.file, req.action); }),
       api.onEvent<{ version: string; notes: string | null }>("update-available", (u) => {
         update = u.version;
         toast("info", `holdmap ${u.version} is available`, "Install it from here or the command palette; the app restarts.", { label: "Install and restart", run: installUpdate });
@@ -1374,8 +1470,15 @@
       api.onEvent<PortEvent[]>("port-events", (evs) => {
         for (const ev of evs) {
           if (ev.event === "conflict") toast("error", `Port conflict on :${ev.port}`, ev.entries.map((x) => `${title(x)} on ${x.addresses.join("/")}`).join(" vs "));
+          const text = ev.event === "opened" ? `:${ev.entry.port} opened · ${title(ev.entry)}` : ev.event === "closed" ? `:${ev.entry.port} closed · ${title(ev.entry)}` : `Conflict on :${ev.port}`;
+          const entryId = ev.event === "conflict" ? ev.entries[0]?.id : ev.entry.id;
+          noteChange(text, { entryId });
         }
         // The snapshot these events came from follows as a `snapshot` push.
+      }),
+      api.onEvent<{ entryId?: string; agentId?: string }>("notification-open", (target) => {
+        if (target.entryId) openEntryById(target.entryId);
+        else if (target.agentId) openAgent(target.agentId);
       }),
       api.onEvent<Snapshot>("snapshot", (s) => {
         pushed = true;
@@ -1472,7 +1575,7 @@
 
   <ViewToolbar bind:view={prefs.view} bind:agentSection={prefs.agentSection} bind:picture={prefs.picture} bind:flowSource={prefs.flowSource} bind:filters bind:sort={prefs.sort} bind:sideOpen={prefs.sideOpen} bind:graphQuery bind:agentQuery
     graphEdges={graph?.stats.edges ?? 0} agentCount={agentsReport ? agentsReport.agents.length : null} securityCount={insightsStore.insights ? findingsTotal(insightsStore.insights.open) : 0} {stats} {filtersActive} {narrow} singleKeys={prefs.singleKeyShortcuts}
-    {projectReady} {projectCaption} onsocketschange={() => refresh()} onclearfilters={clearFilters} />
+    {projectReady} {projectCaption} onsocketschange={() => refresh()} onclearfilters={clearFilters} onsaveview={saveCurrentView} />
 
   <Notices {error} retrying={refreshing} showError={!!error && (!!snapshot || prefs.view !== "list")} hasSnapshot={!!snapshot}
     next={nextSchedule} activeCount={activeSchedules.length} {now} demo={!api.isTauri} onretry={() => refresh(true)} onschedules={openSchedules} />
@@ -1488,6 +1591,7 @@
       </div>
     {:else if prefs.view === "home"}
       <HomeView entries={snapshot?.entries ?? null} report={agentsReport} query={homeQuery} agentsError={agentsError ?? (agentsReport ? null : error)} onretryagents={() => refresh(true)} inventory={prefs.inventoryOn} now={snapshot?.taken_at_ms ?? Date.now()} onopenagent={openAgent} {selectedAgent} onselectagent={(id) => agentSelection.select(id, agentsReport?.agents)}
+        changes={homeChanges} stacks={homeStacks} onstack={reviewStack}
         onstopentry={(id) => { const e = snapshot?.entries.find((x) => x.id === id); if (e) void requestStop(e, false); }} onstopagent={(id) => void requestStopAgentPorts(id)} onopenentry={openEntryById} onview={(v) => (prefs.view = v)} onsecurity={() => { prefs.view = "agents"; prefs.agentSection = "insights"; securityTab.value = "findings"; }} oninventory={enableInventory} />
     {:else if prefs.view === "agents"}
       <div class="graph-wrap agents-wrap" data-capture-area>
@@ -1508,7 +1612,9 @@
       </div>
     {:else}
     <PortList bind:listEl {snapshot} {error} {refreshing} {sections} {ordered} collapsed={prefs.collapsed} sort={prefs.sort} density={prefs.density} {pins} links={linkCount} {usage} {selectedId} {busy} hidden={bundles.hidden} bundleMore={bundles.more} ontogglebundle={toggleBundle}
-      query={filters.query} {queryPort} {filtersActive} {stats} {checkingPort} {freePort} {portCheckError}
+      query={filters.query} {queryPort} {filtersActive} {stats} {checkingPort} {freePort} {portCheckError} {freshIds} {conflictPorts} picked={pickedPorts}
+      onpick={(id) => { const next = new Set(pickedPorts); if (next.has(id)) next.delete(id); else next.add(id); pickedPorts = next; }}
+      onstoppicked={() => void requestStopPicked()}
       onretry={() => refresh(true)} oncheckagain={() => portCheckRetry++} onclearfilters={clearFilters} onfindfree={findFree} oncopy={copy} onpinfree={() => openPin(null)}
       ontogglesection={setCollapsed} onselect={(e) => selectEntry(e)} onstop={(e) => requestStop(e, false)} onopen={open} onpin={togglePin} />
     {/if}
@@ -1534,6 +1640,15 @@
     <DetailPane drawer {...detailProps} bind:tab={detailTab} onclose={() => { if (prefs.view === "graph") closeGraphDetails(); else drawerOpen = false; }} />
   </Dialog>
 {/if}
+{#if stackReview}
+  <Dialog title="{stackReview.plan.name}: review {stackReview.action}" description="Nothing starts or stops until you confirm this plan." onclose={() => { if (!stackReview?.busy) stackReview = null; }}>
+    <ul class="stack-plan">{#each stackReview.plan.lines as line}<li>{line}</li>{/each}</ul>
+    {#snippet footer()}
+      <Button variant="ghost" disabled={stackReview?.busy} onclick={() => (stackReview = null)}>Cancel</Button>
+      <Button variant="primary" loading={stackReview?.busy} onclick={() => void confirmStack()}>Confirm {stackReview?.action}</Button>
+    {/snippet}
+  </Dialog>
+{/if}
 {#if pendingReview}
   <ReviewPendingDialog subject={pendingReview} oncancel={cancelReview} />
 {:else if confirm}
@@ -1551,7 +1666,7 @@
 {#if shutdown.visible}<ShutdownDialog intent={shutdown.intent} preview={shutdown.preview} loading={shutdown.loading} busy={shutdown.busy} requested={shutdown.requested} error={shutdown.error} demo={!api.isTauri} onconfirm={() => shutdown.confirm()} onclose={closeShutdown} onretry={() => openShutdown(shutdown.intent)} onschedule={(d) => shutdown.schedule(d)} scheduled={shutdown.scheduled} onviewschedules={openSchedules} />{/if}
 {#if showSchedules && !confirm && !shutdown.visible}<SchedulesDialog {schedules} loading={schedulesLoading} error={schedulesError} demo={!api.isTauri} powerAvailable={!api.isTauri || ["macos", "linux", "windows"].includes(info.platform)} entries={snapshot?.entries ?? []} onclose={closeSchedules} onrefresh={() => loadSchedules(true)} oncancel={cancelSchedule} onschedulepower={() => openShutdown("schedule", "schedules")} onscheduleport={(entry) => { closeSchedules(); requestScheduledStop(entry); }} />{/if}
 {#if pinDialog}<PinDialog port={pinDialog.port} label={pinDialog.label} pinned={pinDialog.pinned} inUse={portHolder} onsave={savePin} onunpin={unpinPort} onclose={() => (pinDialog = null)} />{/if}
-{#if showRemote}<RemoteDialog recent={config?.recent_hosts ?? []} onscan={async (h) => { const r = await api.remoteScan(h); config = await api.getConfig(); return r; }} oncopy={copy} onclose={() => (showRemote = false)} />{/if}
+{#if showRemote}<RemoteDialog recent={config?.recent_hosts ?? []} localPorts={(snapshot?.entries ?? []).map((e) => e.port)} onscan={async (h) => { const r = await api.remoteScan(h); config = await api.getConfig(); return r; }} oncopy={copy} onclose={() => (showRemote = false)} />{/if}
 {#if recordPicking && RegionPicker}
   <RegionPicker purpose="recording" confirmLabel="Record area" even initial={capture.plan.region ?? null} onconfirm={recordPicked} oncancel={() => (recordPicking = false)} />
 {/if}
@@ -1585,4 +1700,5 @@
   /* Around, never over, the part of the window being recorded. */
   .recording-area { position: fixed; z-index: 2147482000; pointer-events: none; border: 2px dashed var(--danger); border-radius: 4px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent); }
 
+  .stack-plan { margin: 0; padding-left: 1.1em; color: var(--text-2); font-size: var(--fs-body-sm); line-height: var(--lh-body-sm); }
 </style>

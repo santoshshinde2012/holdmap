@@ -178,6 +178,90 @@ pub async fn scan(
     blocking(move || handle.state::<AppState>().snapshot(all, max_age)).await
 }
 
+/// Score one skill from the current inventory. The window names the skill, never a path.
+/// The instruction text is counted and then dropped.
+#[tauri::command]
+pub async fn skill_quality(
+    app: AppHandle,
+    id: String,
+) -> Result<holdmap_core::agents::SkillQuality, String> {
+    with_engine(&app, move |engine| {
+        let report = engine.agents_with_capabilities();
+        let quality = inventory_skills(&report)
+            .find(|skill| skill.id == id)
+            .map(score_skill);
+        quality.ok_or_else(|| "That skill is not in the current inventory.".into())
+    })
+    .await?
+}
+
+/// Score every skill in the current inventory. Each row carries the skill id the window
+/// already has. Instruction text is counted and then dropped.
+#[tauri::command]
+pub async fn skill_qualities(app: AppHandle) -> Result<Vec<SkillQualityHit>, String> {
+    with_engine(&app, |engine| {
+        let report = engine.agents_with_capabilities();
+        let mut cache = std::collections::HashMap::<
+            std::path::PathBuf,
+            holdmap_core::agents::SkillQuality,
+        >::new();
+        let mut seen = std::collections::HashSet::<String>::new();
+        let mut rows = Vec::new();
+        for skill in inventory_skills(&report) {
+            if !seen.insert(skill.id.clone()) {
+                continue;
+            }
+            let quality = if let Some(scored) = cache.get(&skill.source_path) {
+                scored.clone()
+            } else {
+                let scored = score_skill(skill);
+                cache.insert(skill.source_path.clone(), scored.clone());
+                scored
+            };
+            rows.push(SkillQualityHit {
+                id: skill.id.clone(),
+                verdict: quality.verdict,
+                label: quality.label,
+                metrics: quality.metrics,
+            });
+        }
+        Ok(rows)
+    })
+    .await?
+}
+
+#[derive(Serialize)]
+pub struct SkillQualityHit {
+    id: String,
+    verdict: holdmap_core::agents::SkillVerdict,
+    label: String,
+    metrics: Vec<holdmap_core::agents::SkillMetric>,
+}
+
+fn inventory_skills(
+    report: &AgentsReport,
+) -> impl Iterator<Item = &holdmap_core::agents::SkillCapability> {
+    report
+        .agents
+        .iter()
+        .flat_map(|agent| agent.capabilities.skills.iter())
+        .chain(
+            report
+                .configured
+                .iter()
+                .flat_map(|agent| agent.capabilities.skills.iter()),
+        )
+}
+
+fn score_skill(
+    skill: &holdmap_core::agents::SkillCapability,
+) -> holdmap_core::agents::SkillQuality {
+    match holdmap_core::agents::load_skill(&skill.source_path) {
+        Ok(load) => holdmap_core::agents::assess(&load),
+        Err(_) => holdmap_core::agents::unreadable(),
+    }
+}
+
 /// Agent footprint from a scan no older than one second, with optional local capability metadata.
 #[tauri::command]
 pub async fn agents(

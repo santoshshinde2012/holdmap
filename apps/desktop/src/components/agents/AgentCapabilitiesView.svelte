@@ -37,6 +37,7 @@
   let browseOpen = $state(false);
   let filtersOpen = $state(false);
   let coverageOpen = $state(false);
+  let skillHealth = $state(false);
   let canvas: { focusNode(id: string): boolean } | undefined = $state();
   let opener: HTMLElement | null = null;
   let returnNode: string | null = null;
@@ -58,7 +59,11 @@
   const mapContexts = $derived(capabilityContextGroups(scoped));
   const inventory = $derived(capabilityItems(scoped));
   const processes = $derived(runningMcpItems(scoped));
-  const visible = $derived(kind === "running" || kind === "tools" ? [] : filterCapabilities(inventory, query, kind, scope, enablement));
+  const visible = $derived.by(() => {
+    const items = kind === "running" || kind === "tools" ? [] : filterCapabilities(inventory, query, kind, scope, enablement);
+    if (!skillHealth || kind !== "skill") return items;
+    return items.filter((item) => item.kind === "skill");
+  });
   const running = $derived(kind === "all" || kind === "running" ? processes.filter((item) => capabilityMatches(item, query)) : []);
   const chosen = $derived<CapabilitySelection | null>(visible.find((item) => item.id === picked) ?? running.find((item) => item.id === picked) ?? null);
   const showDetails = $derived(!!chosen);
@@ -297,10 +302,14 @@
         {#if onrecordedcalls}<ActionPill icon="activity" label="Recorded calls" onclick={onrecordedcalls} />{/if}
       </div>
     </div>
+    {#if coverage.some((item) => /CODEX_HOME|CLAUDE_CONFIG_DIR|COPILOT_HOME|XDG_CONFIG_HOME|custom home/i.test(item.text))}
+      <p class="coverage-banner" role="status">Partial coverage: a custom home is set. <button type="button" onclick={() => openPanel("coverage")}>Open Coverage</button></p>
+    {/if}
     {#if report && agents.length}
       <div class="sub">
         <div class="type-row">
-          <ActionDock size="compact" hinge={false} animate={false} label="Capability type" bind:value={kind} onchange={changeKind} options={[{ value: "all", label: "All" }, { value: "mcp", label: "MCP servers", icon: "plug", count: inspected ? mcpCount : undefined }, { value: "skill", label: "Skills", icon: "sparkles", count: inspected ? skillCount : undefined }, { value: "tools", label: "Tools", icon: "terminal" }, { value: "running", label: "Running", icon: "cpu", count: processes.length }]} />
+          <ActionDock size="compact" hinge={false} animate={false} label="Capability type" bind:value={kind} onchange={changeKind} options={[{ value: "all", label: "All" }, { value: "mcp", label: "MCP servers", icon: "plug", count: inspected ? mcpCount : undefined }, { value: "skill", label: "Skills", icon: "sparkles", count: inspected ? skillCount : undefined }, { value: "running", label: "Running", icon: "cpu", count: processes.length }]} />
+          {#if kind === "skill"}<button type="button" class="link" onclick={() => (skillHealth = !skillHealth)}>{skillHealth ? "All skills" : "Needs changes"}</button>{/if}
         </div>
         <span class="result-summary" role="status" hidden={view === "compare" && kind !== "tools"}>{kind === "tools" ? "Tool catalogs aren't reported" : view === "compare" ? "" : `${visible.length} of ${inventory.length} definitions · ${running.length} of ${processes.length} running`}</span>
       </div>

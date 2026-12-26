@@ -206,6 +206,8 @@ pub struct AgentRow {
     pub cpu: f32,
     /// False when the OS refused this agent's CPU time, so `cpu` is not a measurement.
     pub cpu_known: bool,
+    /// Why CPU is unknown, when the OS refused a reading.
+    pub cpu_unknown: Option<String>,
     pub memory: u64,
     /// A developer tool that sits beside agents (Docker Desktop), not an AI agent: listed on its
     /// own and left out of the agents' count, CPU and RAM.
@@ -276,6 +278,7 @@ impl Readings {
                         place: agent_place(a, &r.agents),
                         cpu: a.cpu_percent,
                         cpu_known: a.cpu_unknown.is_none(),
+                        cpu_unknown: a.cpu_unknown.clone(),
                         memory: a.memory_bytes,
                         tool: a.kind == AgentKind::Tool,
                     })
@@ -586,6 +589,8 @@ pub enum Action {
     /// Opens the window's reviewed stop plan; nothing is stopped from the menu itself.
     StopAllDev,
     FocusPort(u16),
+    /// Opens the reviewed stop for one port.
+    StopPort(u16),
     OpenAgent(String),
     OpenEntry(String),
     /// Show or hide one menu-bar item.
@@ -602,6 +607,11 @@ pub enum Action {
     ToggleNotify,
     /// Open the window's Settings.
     OpenSettings,
+    /// Open the window to review a stack start, stop or restart.
+    ReviewStack {
+        file: String,
+        action: String,
+    },
     /// The app's theme: `system`, `light` or `dark`.
     SetTheme(&'static str),
 }
@@ -618,6 +628,17 @@ impl Action {
             "dock" => Action::ToggleDock,
             "notify" => Action::ToggleNotify,
             "settings" => Action::OpenSettings,
+            _ if id.starts_with("stack:") => {
+                let rest = id.strip_prefix("stack:")?;
+                let (action, file) = rest.split_once(':')?;
+                if !matches!(action, "start" | "stop" | "restart") || file.is_empty() {
+                    return None;
+                }
+                return Some(Action::ReviewStack {
+                    file: file.into(),
+                    action: action.into(),
+                });
+            }
             "theme:system" => Action::SetTheme("system"),
             "theme:light" => Action::SetTheme("light"),
             "theme:dark" => Action::SetTheme("dark"),
@@ -627,6 +648,12 @@ impl Action {
             _ => {
                 if let Some(port) = id.strip_prefix("focus:") {
                     return port.parse().ok().map(Action::FocusPort);
+                }
+                if let Some(port) = id.strip_prefix("stop:") {
+                    return port.parse().ok().map(Action::StopPort);
+                }
+                if let Some(entry) = id.strip_prefix("entry:") {
+                    return Some(Action::OpenEntry(entry.into()));
                 }
                 if let Some(agent) = id.strip_prefix("agent:") {
                     return Some(Action::OpenAgent(agent.into()));
@@ -1227,6 +1254,7 @@ pub struct PanelDev {
     pub label: String,
     pub exposed: bool,
     pub action: String,
+    pub stop: String,
 }
 
 /// One agent row in the popup panel's table.
@@ -1237,6 +1265,8 @@ pub struct PanelAgent {
     pub place: Option<String>,
     /// Percent of one core, once measured between two scans.
     pub cpu: Option<f32>,
+    /// Why CPU is unknown, when the system refused a reading.
+    pub cpu_unknown: Option<String>,
     pub memory: u64,
     pub action: String,
 }
@@ -1299,6 +1329,25 @@ pub fn panel_settings(
     }
 }
 
+/// One recent change on the tray panel.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelChange {
+    pub at: u64,
+    pub text: String,
+    pub action: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PanelStack {
+    pub name: String,
+    pub status: String,
+    pub start: String,
+    pub stop: String,
+    pub restart: String,
+}
+
 /// Everything the popup panel shows. Rows carry the [`Action`] id they trigger, so the panel can
 /// only ask for what the native menu offers (and a stop still opens the window's reviewed plan).
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -1312,6 +1361,9 @@ pub struct PanelData {
     pub agents: Option<usize>,
     /// The agents' CPU together, once measured.
     pub cpu: Option<f32>,
+    /// Why CPU is unknown, when the system refused a reading.
+    #[serde(rename = "cpuUnknown")]
+    pub cpu_unknown: Option<String>,
     pub memory: Option<u64>,
     /// The agents' CPU per scan, oldest first.
     pub cpu_history: Vec<f32>,
@@ -1330,6 +1382,10 @@ pub struct PanelData {
     pub tools: Vec<PanelAgent>,
     /// Listeners opened and closed per scan, oldest first.
     pub churn: Vec<[u32; 2]>,
+    /// Project stacks from `.holdmap.toml`, with reviewed actions.
+    pub stacks: Vec<PanelStack>,
+    /// Last few local changes: names, ports and times.
+    pub changes: Vec<PanelChange>,
     /// The section to bring into view (the menu-bar item clicked), and a count that changes
     /// with every click so the same section can be brought back.
     pub focus: Option<&'static str>,
@@ -1361,6 +1417,7 @@ pub fn panel_data(
             exposed: 0,
             agents: None,
             cpu: None,
+            cpu_unknown: None,
             memory: None,
             cpu_history: Vec::new(),
             attention_history: Vec::new(),
@@ -1371,6 +1428,8 @@ pub fn panel_data(
             more_agents: 0,
             tools: Vec::new(),
             churn: Vec::new(),
+            stacks: Vec::new(),
+            changes: Vec::new(),
             focus: state.focus,
             focus_seq: state.focus_seq,
             pinned: state.pinned,
@@ -1395,6 +1454,7 @@ pub fn panel_data(
             .get(&a.id)
             .filter(|_| a.cpu_known)
             .map(|_| a.cpu),
+        cpu_unknown: a.cpu_unknown.clone(),
         memory: a.memory,
         action: format!("agent:{}", a.id),
     };
@@ -1404,6 +1464,7 @@ pub fn panel_data(
         exposed: r.exposed,
         agents: r.ai_agents().map(|a| a.len()),
         cpu: trends.total_cpu(r),
+        cpu_unknown: cpu_unknown_reason(r),
         memory: r.ram(),
         cpu_history: trends.total.iter().copied().collect(),
         attention_history: trends.attention.iter().copied().collect(),
@@ -1430,6 +1491,7 @@ pub fn panel_data(
                 label: printable(&d.label).into_owned(),
                 exposed: d.exposed,
                 action: format!("focus:{}", d.port),
+                stop: format!("stop:{}", d.port),
             })
             .collect(),
         stop_dev: r.dev.iter().any(|d| d.stoppable),
@@ -1437,11 +1499,35 @@ pub fn panel_data(
         top_agents: agents.into_iter().take(PANEL_AGENTS).map(&row).collect(),
         tools: tools.into_iter().take(PANEL_AGENTS).map(row).collect(),
         churn: trends.churn.iter().copied().collect(),
+        stacks: Vec::new(),
+        changes: holdmap_core::changes::list(holdmap_core::store::Store::open_default().dir(), 5)
+            .into_iter()
+            .map(|e| PanelChange {
+                at: e.at_ms,
+                text: e.text,
+                action: e
+                    .entry_id
+                    .map(|id| format!("entry:{id}"))
+                    .or_else(|| e.agent_id.map(|id| format!("agent:{id}")))
+                    .unwrap_or_else(|| "show".into()),
+            })
+            .collect(),
         focus: state.focus,
         focus_seq: state.focus_seq,
         pinned: state.pinned,
         settings,
     }
+}
+
+fn cpu_unknown_reason(r: &Readings) -> Option<String> {
+    let agents = r.agents.as_ref()?;
+    if agents.iter().any(|a| a.cpu_known) {
+        return None;
+    }
+    agents
+        .iter()
+        .find(|a| !a.cpu_known)
+        .map(|_| holdmap_core::process::CPU_UNREADABLE.to_string())
 }
 
 #[cfg(test)]
@@ -1473,6 +1559,7 @@ mod tests {
                 place: Some("holdmap".into()),
                 cpu: 12.4,
                 cpu_known: true,
+                cpu_unknown: None,
                 memory: 300 * 1024 * 1024,
                 tool: false,
             }]),
@@ -1613,6 +1700,13 @@ mod tests {
         assert_eq!(Action::parse("combined"), Some(Action::ToggleCombined));
         assert_eq!(Action::parse("pin-panel"), Some(Action::PinPanel));
         assert_eq!(Action::parse("settings"), Some(Action::OpenSettings));
+        assert_eq!(
+            Action::parse("stack:start:/tmp/shop/.holdmap.toml"),
+            Some(Action::ReviewStack {
+                file: "/tmp/shop/.holdmap.toml".into(),
+                action: "start".into(),
+            })
+        );
         assert_eq!(Action::parse("dock"), Some(Action::ToggleDock));
         assert_eq!(Action::parse("notify"), Some(Action::ToggleNotify));
         assert_eq!(Action::parse("theme:dark"), Some(Action::SetTheme("dark")));
@@ -1940,6 +2034,7 @@ mod tests {
             place: None,
             cpu: 0.0,
             cpu_known: true,
+            cpu_unknown: None,
             memory: 1024 * 1024,
             tool: false,
         });
@@ -2058,6 +2153,7 @@ mod tests {
             place: None,
             cpu: 6.0 - i as f32,
             cpu_known: true,
+            cpu_unknown: None,
             memory: 1024 * (i + 1),
             tool: false,
         }));
@@ -2067,6 +2163,7 @@ mod tests {
             place: Some("Data".into()),
             cpu: 30.0,
             cpu_known: true,
+            cpu_unknown: None,
             memory: 600 * 1024 * 1024,
             tool: true,
         });
@@ -2077,6 +2174,7 @@ mod tests {
             place: Some("PID 550".into()),
             cpu: 0.0,
             cpu_known: false,
+            cpu_unknown: Some("the system refused a CPU reading".into()),
             memory: 0,
             tool: true,
         });

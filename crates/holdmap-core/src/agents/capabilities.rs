@@ -18,6 +18,10 @@ use std::time::{Duration, Instant};
 
 mod builtin;
 mod frontmatter;
+mod quality;
+mod skill_file;
+pub use quality::{assess, metric_group, unreadable, SkillMetric, SkillQuality, SkillVerdict};
+pub use skill_file::{load_skill, SkillLoad};
 mod instructions;
 mod launch;
 mod policy;
@@ -229,9 +233,10 @@ impl Default for AgentCapabilities {
 }
 
 impl AgentCapabilities {
-    pub(super) fn limit(&mut self, message: &str) {
-        if self.limits.len() < 12 && !self.limits.iter().any(|limit| limit == message) {
-            self.limits.push(message.into());
+    pub(super) fn limit(&mut self, message: impl Into<String>) {
+        let message = message.into();
+        if self.limits.len() < 12 && !self.limits.iter().any(|limit| limit == &message) {
+            self.limits.push(message);
         }
     }
 }
@@ -346,7 +351,7 @@ impl CapabilityDiscovery for HomeCapabilities {
                 inspected: true,
                 limits: vec![
                     "Configuration and skill file presence do not prove loading, approval, connection or invocation; precedence and effective client policy are not resolved.".into(),
-                    "Only documented locations and observed working folders/project roots are considered; parent-folder inheritance is not resolved. Managed, session-data and secret locations are listed with metadata only; plugins and cloud skills are not walked.".into(),
+                    "Only documented locations and observed working folders/project roots are considered; parent-folder inheritance is not resolved. Managed, session-data and secret locations are listed with metadata only. Documented plugin MCP files are read when the plugin folder is present; cloud skills are not walked.".into(),
                     "Skill identity comes from folders; only optional declared name/description from bounded YAML frontmatter are retained. Instructions, validity and enablement are not collected. Skill directories are shallow, with one extra category/.system level only.".into(),
                 ],
                 ..Default::default()
@@ -374,7 +379,7 @@ impl CapabilityDiscovery for HomeCapabilities {
                 inventory.out.limit("Gemini CLI MCP definitions are read from ~/.gemini/settings.json and observed-project .gemini/settings.json; system settings, skills and extensions are listed with metadata only, and enablement state is not resolved. Untyped URLs leave HTTP versus SSE unknown.");
             }
             "copilot" => {
-                inventory.out.limit("VS Code Copilot inventory covers observed-project .vscode/mcp.json (servers) and .mcp.json; user/profile config, enablement state and skill directories are not inspected.");
+                inventory.out.limit("VS Code Copilot inventory covers observed-project .vscode/mcp.json (servers), .mcp.json and the documented user mcp.json; named profiles are listed when the profiles folder is present. Enablement state and skill directories are not inspected.");
             }
             "copilot-cli" => {
                 inventory.out.limit("Copilot CLI MCP definitions are read from ~/.copilot/mcp-config.json and observed-project .mcp.json/.github/mcp.json; skills, agents, hooks and session data under ~/.copilot are listed with metadata only. Folder trust, inheritance and precedence are not resolved.");
@@ -400,6 +405,19 @@ impl CapabilityDiscovery for HomeCapabilities {
         }
         let homes = self.homes(platform);
         inventory.read_registry(&homes);
+        inventory.read_plugin_mcp();
+        for name in [
+            "CODEX_HOME",
+            "CLAUDE_CONFIG_DIR",
+            "COPILOT_HOME",
+            "XDG_CONFIG_HOME",
+        ] {
+            if std::env::var_os(name).is_some() {
+                inventory.out.limit(format!(
+                    "Partial coverage: {name} is set. Holdmap does not follow that override, so files under it may be missing."
+                ));
+            }
+        }
         inventory.out.builtin_tools = builtin_tools(product)
             .iter()
             .map(|tool| (*tool).to_owned())

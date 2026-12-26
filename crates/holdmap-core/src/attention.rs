@@ -25,6 +25,12 @@ pub enum RuleId {
     Unpinned,
     /// A dev server no agent started is open to the network.
     ExposedPort,
+    /// A leftover or long-running dev server, especially after its agent exited.
+    Leftover,
+    /// An agent's retained RAM samples are rising.
+    RisingRam,
+    /// A skill or MCP config changed since it was last trusted.
+    TrustChanged,
     /// Open findings from an approved analyzer.
     Analyzer,
 }
@@ -95,13 +101,60 @@ pub struct AttentionItem {
     pub stop: Option<Stop>,
 }
 
+/// A skill or MCP config that changed since it was last trusted.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrustChange {
+    /// Stable id (`skill:…` or `mcp:…`).
+    pub id: String,
+    /// Display name.
+    pub name: String,
+    /// `skill` or `mcp`.
+    pub kind: TrustKind,
+    /// Running agent this change belongs to, when one is known.
+    pub agent_id: Option<String>,
+}
+
+/// What changed since it was last trusted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TrustKind {
+    /// A skill folder.
+    Skill,
+    /// An MCP config file.
+    Mcp,
+}
+
 /// What rules look at.
 pub struct Facts<'a> {
     /// The latest port scan, when there is one.
     pub entries: Option<&'a [PortEntry]>,
     /// The latest agents report, when there is one.
     pub report: Option<&'a AgentsReport>,
+    /// Unix seconds used for leftover-server age. `0` means the current clock.
+    pub now_secs: u64,
+    /// Skills and MCP configs that changed since they were last trusted.
+    pub changed: &'a [TrustChange],
 }
+
+impl<'a> Facts<'a> {
+    /// Scan and report only; leftover age uses the current clock.
+    pub fn scan(entries: Option<&'a [PortEntry]>, report: Option<&'a AgentsReport>) -> Self {
+        Self {
+            entries,
+            report,
+            now_secs: 0,
+            changed: &[],
+        }
+    }
+}
+
+/// Orphaned leftover: a dev server whose agent is gone, after this many seconds.
+pub const ORPHAN_SECS: u64 = 4 * 3600;
+/// Long-running leftover: any dev server still up after this many seconds.
+pub const LONG_RUNNING_SECS: u64 = 12 * 3600;
+/// Rising RAM needs at least this many retained samples.
+pub const RISING_RAM_SAMPLES: usize = 3;
+/// Rising RAM needs the samples to span at least this many milliseconds.
+pub const RISING_RAM_SPAN_MS: u64 = 15 * 60 * 1000;
 
 /// One rule: facts in, items out.
 pub trait AttentionRule: Send + Sync {
@@ -432,6 +485,174 @@ impl AttentionRule for ExposedDevServers {
     }
 }
 
+fn owned_entry_ids(report: Option<&AgentsReport>) -> HashSet<&str> {
+    report
+        .map(|r| {
+            r.agents
+                .iter()
+                .flat_map(|a| a.ports.iter().map(|p| p.entry_id.as_str()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn clock(facts: &Facts<'_>) -> u64 {
+    if facts.now_secs != 0 {
+        facts.now_secs
+    } else if let Some(report) = facts.report {
+        report.taken_at_ms / 1000
+    } else {
+        crate::util::now_secs()
+    }
+}
+
+/// Leftover or long-running dev servers, linked to the reviewed stop flow.
+pub struct LeftoverDevServers;
+
+impl AttentionRule for LeftoverDevServers {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(entries) = facts.entries else {
+            return vec![];
+        };
+        let owned = owned_entry_ids(facts.report);
+        let now = clock(facts);
+        entries
+            .iter()
+            .filter(|e| e.is_dev)
+            .filter_map(|e| {
+                let start = e.process.as_ref().map(|p| p.start_time).unwrap_or(0);
+                if start == 0 || now < start {
+                    return None;
+                }
+                let age = now - start;
+                let orphan = !owned.contains(e.id.as_str());
+                if orphan && age >= ORPHAN_SECS {
+                    let long = age >= LONG_RUNNING_SECS;
+                    return Some(AttentionItem {
+                        id: format!("leftover:{}", e.id),
+                        rule: RuleId::Leftover,
+                        severity: if long { Urgency::High } else { Urgency::Medium },
+                        title: format!(
+                            "{} on :{} is still running after its agent exited",
+                            e.label, e.port
+                        ),
+                        detail: format!(
+                            "Up for {}. Review a stop if you no longer need it.",
+                            crate::util::human_duration(age)
+                        ),
+                        target: Target::List {
+                            entry_id: e.id.clone(),
+                        },
+                        stop: Some(Stop::Entry {
+                            entry_id: e.id.clone(),
+                        }),
+                    });
+                }
+                if age >= LONG_RUNNING_SECS {
+                    return Some(AttentionItem {
+                        id: format!("leftover:{}", e.id),
+                        rule: RuleId::Leftover,
+                        severity: Urgency::Medium,
+                        title: format!("{} on :{} has been running a long time", e.label, e.port),
+                        detail: format!(
+                            "Up for {}. Review a stop if this server was left behind.",
+                            crate::util::human_duration(age)
+                        ),
+                        target: Target::List {
+                            entry_id: e.id.clone(),
+                        },
+                        stop: Some(Stop::Entry {
+                            entry_id: e.id.clone(),
+                        }),
+                    });
+                }
+                None
+            })
+            .collect()
+    }
+}
+
+/// Rising agent RAM from the retained `memory-samples.json` trend.
+pub struct RisingRam;
+
+impl AttentionRule for RisingRam {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        report
+            .memory
+            .iter()
+            .filter_map(|row| {
+                if row.trend.direction != crate::transparency::TrendDirection::Rising {
+                    return None;
+                }
+                if row.trend.samples.len() < RISING_RAM_SAMPLES {
+                    return None;
+                }
+                let first = row.trend.samples.first()?;
+                let last = row.trend.samples.last()?;
+                if last.at_ms.saturating_sub(first.at_ms) < RISING_RAM_SPAN_MS {
+                    return None;
+                }
+                let agent = report.agents.iter().find(|a| a.id == row.agent_id)?;
+                Some(AttentionItem {
+                    id: format!("rising-ram:{}", agent.id),
+                    rule: RuleId::RisingRam,
+                    severity: Urgency::Medium,
+                    title: format!("{} RAM is rising", agent.name),
+                    detail: row.trend.rule.clone(),
+                    target: agent_target(agent),
+                    stop: None,
+                })
+            })
+            .collect()
+    }
+}
+
+/// Skills or MCP configs that changed since they were last trusted.
+pub struct ChangedTrust;
+
+impl AttentionRule for ChangedTrust {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        facts
+            .changed
+            .iter()
+            .map(|change| {
+                let kind = match change.kind {
+                    TrustKind::Skill => "skill",
+                    TrustKind::Mcp => "MCP config",
+                };
+                let target = change
+                    .agent_id
+                    .as_ref()
+                    .map(|id| Target::Agents {
+                        agent_id: id.clone(),
+                    })
+                    .or_else(|| {
+                        facts.report.and_then(|r| {
+                            r.agents.first().map(|a| Target::Agents {
+                                agent_id: a.id.clone(),
+                            })
+                        })
+                    })
+                    .unwrap_or(Target::List {
+                        entry_id: change.id.clone(),
+                    });
+                AttentionItem {
+                    id: format!("trust-changed:{}", change.id),
+                    rule: RuleId::TrustChanged,
+                    severity: Urgency::Medium,
+                    title: format!("{} {kind} changed since you trusted it", change.name),
+                    detail: "Review the change before trusting the new version.".into(),
+                    target,
+                    stop: None,
+                }
+            })
+            .collect()
+    }
+}
+
 /// The built-in rules, in the order their items are gathered.
 pub fn default_rules() -> Vec<Box<dyn AttentionRule>> {
     vec![
@@ -440,6 +661,9 @@ pub fn default_rules() -> Vec<Box<dyn AttentionRule>> {
         Box::new(RiskySettings),
         Box::new(UnpinnedMcp),
         Box::new(ExposedDevServers),
+        Box::new(LeftoverDevServers),
+        Box::new(RisingRam),
+        Box::new(ChangedTrust),
     ]
 }
 
@@ -466,7 +690,27 @@ pub fn attention(
     report: Option<&AgentsReport>,
     extra: Vec<AttentionItem>,
 ) -> Vec<AttentionItem> {
-    collect(&default_rules(), &Facts { entries, report }, extra)
+    attention_with(entries, report, extra, 0, &[])
+}
+
+/// The default "needs you" list, with leftover age and trust-change facts.
+pub fn attention_with(
+    entries: Option<&[PortEntry]>,
+    report: Option<&AgentsReport>,
+    extra: Vec<AttentionItem>,
+    now_secs: u64,
+    changed: &[TrustChange],
+) -> Vec<AttentionItem> {
+    collect(
+        &default_rules(),
+        &Facts {
+            entries,
+            report,
+            now_secs,
+            changed,
+        },
+        extra,
+    )
 }
 
 /// Agents whose items concern the agent itself (their map node is ringed).
@@ -474,13 +718,173 @@ pub fn hot_agents(items: &[AttentionItem]) -> HashSet<String> {
     items
         .iter()
         .filter_map(|i| match (&i.target, i.rule) {
-            (Target::Agents { agent_id }, RuleId::Root | RuleId::Elevated | RuleId::Settings) => {
-                Some(agent_id.clone())
-            }
+            (
+                Target::Agents { agent_id },
+                RuleId::Root
+                | RuleId::Elevated
+                | RuleId::Settings
+                | RuleId::RisingRam
+                | RuleId::TrustChanged,
+            ) => Some(agent_id.clone()),
             (Target::Agents { agent_id }, RuleId::Analyzer) if i.severity == Urgency::High => {
                 Some(agent_id.clone())
             }
             _ => None,
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::agents::AgentsReport;
+    use crate::model::PortEntry;
+    use crate::transparency::{
+        AgentMemoryReport, HeadlineCounter, MemorySample, MemoryTrend, ObservedU64, TrendDirection,
+    };
+
+    fn fixture() -> (Vec<PortEntry>, AgentsReport) {
+        #[derive(serde::Deserialize)]
+        struct Case {
+            entries: Vec<PortEntry>,
+            report: AgentsReport,
+        }
+        let c: Case = serde_json::from_str(include_str!("../tests/fixtures/attention_case.json"))
+            .expect("shared case parses");
+        (c.entries, c.report)
+    }
+
+    #[test]
+    fn leftover_orphan_and_long_running_link_to_stop() {
+        let (entries, report) = fixture();
+        let now = entries
+            .iter()
+            .filter_map(|e| e.process.as_ref().map(|p| p.start_time))
+            .max()
+            .unwrap_or(0)
+            + LONG_RUNNING_SECS
+            + 60;
+        let items = attention_with(Some(&entries), Some(&report), vec![], now, &[]);
+        let leftovers: Vec<_> = items
+            .iter()
+            .filter(|i| i.rule == RuleId::Leftover)
+            .collect();
+        assert!(
+            !leftovers.is_empty(),
+            "fixture servers older than 12h should be leftovers"
+        );
+        assert!(leftovers.iter().all(|i| i.stop.is_some()));
+        assert!(leftovers
+            .iter()
+            .all(|i| matches!(i.target, Target::List { .. })));
+    }
+
+    #[test]
+    fn leftover_ignores_unknown_start_and_fresh_servers() {
+        let (mut entries, report) = fixture();
+        for e in &mut entries {
+            if let Some(p) = e.process.as_mut() {
+                p.start_time = 1_000;
+            }
+        }
+        let items = attention_with(Some(&entries), Some(&report), vec![], 1_000 + 60, &[]);
+        assert!(items.iter().all(|i| i.rule != RuleId::Leftover));
+        for e in &mut entries {
+            if let Some(p) = e.process.as_mut() {
+                p.start_time = 0;
+            }
+        }
+        let items = attention_with(
+            Some(&entries),
+            Some(&report),
+            vec![],
+            1_000 + LONG_RUNNING_SECS,
+            &[],
+        );
+        assert!(items.iter().all(|i| i.rule != RuleId::Leftover));
+    }
+
+    #[test]
+    fn rising_ram_needs_samples_and_span() {
+        let (_entries, mut report) = fixture();
+        let agent = report.agents[0].clone();
+        let sample = |at_ms, bytes| MemorySample { at_ms, bytes };
+        let trend = MemoryTrend {
+            samples: vec![
+                sample(0, 100 * 1024 * 1024),
+                sample(5 * 60 * 1000, 120 * 1024 * 1024),
+                sample(20 * 60 * 1000, 140 * 1024 * 1024),
+            ],
+            direction: TrendDirection::Rising,
+            unknown: None,
+            rule: "rising".into(),
+        };
+        report.memory = vec![AgentMemoryReport {
+            agent_id: agent.id.clone(),
+            pid: agent.pid,
+            started_at: agent.started_at,
+            headline_bytes: 140 * 1024 * 1024,
+            headline_counter: HeadlineCounter::Resident,
+            headline_meaning: "resident".into(),
+            headline_label: String::new(),
+            headline_mixed: None,
+            machine_bytes: ObservedU64::unknown("n/a"),
+            share_ppm: ObservedU64::unknown("n/a"),
+            resident: ObservedU64::unknown("n/a"),
+            physical_footprint: ObservedU64::unknown("n/a"),
+            private_bytes: ObservedU64::unknown("n/a"),
+            shared_bytes: ObservedU64::unknown("n/a"),
+            proportional: ObservedU64::unknown("n/a"),
+            compressed: ObservedU64::unknown("n/a"),
+            virtual_bytes: ObservedU64::unknown("n/a"),
+            swap_bytes: ObservedU64::unknown("n/a"),
+            peak_resident: ObservedU64::unknown("n/a"),
+            peak_physical: ObservedU64::unknown("n/a"),
+            commit_bytes: ObservedU64::unknown("n/a"),
+            groups: vec![],
+            processes: vec![],
+            trend,
+            limits: vec![],
+        }];
+        let items = attention_with(None, Some(&report), vec![], 1, &[]);
+        assert!(items
+            .iter()
+            .any(|i| i.rule == RuleId::RisingRam && i.id.contains(&agent.id)));
+
+        report.memory[0].trend.samples.truncate(2);
+        let items = attention_with(None, Some(&report), vec![], 1, &[]);
+        assert!(items.iter().all(|i| i.rule != RuleId::RisingRam));
+    }
+
+    #[test]
+    fn changed_trust_items_name_the_skill_or_config() {
+        let (_entries, report) = fixture();
+        let agent_id = report.agents[0].id.clone();
+        let changed = [
+            TrustChange {
+                id: "skill:review".into(),
+                name: "review".into(),
+                kind: TrustKind::Skill,
+                agent_id: Some(agent_id.clone()),
+            },
+            TrustChange {
+                id: "mcp:claude".into(),
+                name: ".claude.json".into(),
+                kind: TrustKind::Mcp,
+                agent_id: Some(agent_id),
+            },
+        ];
+        let items = attention_with(None, Some(&report), vec![], 1, &changed);
+        assert_eq!(
+            items
+                .iter()
+                .filter(|i| i.rule == RuleId::TrustChanged)
+                .count(),
+            2
+        );
+        assert!(items.iter().any(|i| i.title.contains("review skill")));
+        assert!(items
+            .iter()
+            .any(|i| i.title.contains(".claude.json MCP config")));
+    }
 }

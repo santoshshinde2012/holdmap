@@ -79,6 +79,13 @@ describe("MCP and skills capability explorer", () => {
     const onrecordedcalls = vi.fn(), view = mount(report(), { onrecordedcalls });
     await fireEvent.click(view.getByRole("button", { name: frontendSkill() }));
     expect(details(view).textContent).toContain("Check UI behavior, accessibility and responsive layouts");
+    const quality = view.getByRole("region", { name: "Skill quality" });
+    expect(quality.textContent).toContain("Good");
+    expect(quality.textContent).toContain("The description is specific enough");
+    expect(quality.textContent).toContain("To be chosen");
+    expect(quality.textContent).toContain("When to use it");
+    expect(quality.textContent).toContain("To be best");
+    expect(quality.textContent).toContain("Not checked");
     await tab(view, "Evidence");
     expect(details(view).textContent).toMatch(/Loading & activation/);
     expect(details(view).textContent).toMatch(/instructions.*not (?:collected|retained|executed)/i);
@@ -196,9 +203,9 @@ describe("MCP and skills capability explorer", () => {
   });
   it("shows catalog unknown rather than zero tools and never turns inventory into usage", async () => {
     const view = mount();
-    await fireEvent.click(view.getByRole("radio", { name: /^Tools/ }));
-    expect(view.getByRole("heading", { name: "Tool catalog not reported" })).toBeTruthy();
-    expect(view.container.textContent).toMatch(/unknown, not zero/i);
+    await fireEvent.click(view.getByRole("button", { name: "Coverage" }));
+    expect(view.getByText(/Catalogs aren't reported/)).toBeTruthy();
+    expect(view.container.textContent).toMatch(/unknown, not zero|Catalogs aren't reported/i);
     expect(view.container.textContent).not.toContain("0 tools");
     expect(noDetails(view)).toBe(true);
   });

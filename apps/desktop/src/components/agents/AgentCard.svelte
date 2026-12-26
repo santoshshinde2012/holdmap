@@ -51,6 +51,10 @@
     <span class="res">
       <span class="mem"><b>{agentMemoryText(agent, memoryFor(report, agent.id))}</b> <span class="res-sub">RAM</span></span>
       <span class="cpu" title={agent.cpu_unknown ?? undefined}>{cpuLabel(agent)}</span>
+      {#if memoryFor(report, agent.id)?.trend.samples.length}
+        {@const trend = memoryFor(report, agent.id)!.trend}
+        <span class="trend" title={trend.rule}>{trend.direction}</span>
+      {/if}
       <span class="mem-track" aria-hidden="true"><span class="mem-fill" style="width: {memPct}%"></span></span>
     </span>
   </button>

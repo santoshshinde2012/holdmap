@@ -84,6 +84,12 @@ fn build_catalog() -> Value {
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
         },
         {
+            "name": "list_skill_quality",
+            "title": "Skill quality",
+            "description": "Whether each discovered skill file would load, and whether it is good or best: name, folder match, description, when to use it, length, an example and how deep its references go. The text names each metric that still needs a change. Instruction text is counted and then dropped. Never executes a skill and never returns its text or a path.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
             "name": "list_skill_trust",
             "title": "Skill trust",
             "description": "Each agent skill's trust from the last skill scan the user ran in holdmap: state (changed since trusted, new, unreadable, trusted), SHA-256 fingerprint, file count and size, first seen, when and why it was trusted, and a names-and-sizes-only summary of files added, removed or modified. Never reads skill folders, never re-hashes and never returns file contents or folder paths.",
@@ -94,6 +100,24 @@ fn build_catalog() -> Value {
             "title": "Top risks",
             "description": "Banded risk (critical, high, elevated, low) per agent and per skill folder, riskiest first, from stored findings of approved analyzers and the last skill scan. Points: 40 per open critical, 15 high, 5 medium, 1 low, 10 per skill changed since trusted; any open critical is Critical. Reviewed and snoozed findings don't count. Each entry lists its counts and top contributing findings. Never runs analyzers.",
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "list_changes",
+            "title": "Recent local changes",
+            "description": "The kept What changed timeline: port openings, closings and conflicts, agents that started or exited, and skills that changed since they were trusted. Each row is a name, a port and a time. Command lines, environment values, file bodies and secrets are never included.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "list_stacks",
+            "title": "Project stacks",
+            "description": "Project stacks from .holdmap.toml found from running agents' folders. Each stack lists services, ports and running/stopped/conflict/unknown. Trust is the same file check the CLI uses. Commands are not run.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "plan_stack_action",
+            "title": "Plan a stack start, stop or restart",
+            "description": "Preview a reviewed start, stop or restart for one trusted .holdmap.toml. dry_run=true by default. Execution requires dry_run=false and the preview's one-use confirmation_id. Untrusted files are refused. Show the plan and obtain the user's authorization before executing.",
+            "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
         },
         {
             "name": "list_needs",
@@ -129,7 +153,7 @@ fn build_catalog() -> Value {
         tool["inputSchema"]["additionalProperties"] = json!(false);
         if matches!(
             tool["name"].as_str(),
-            Some("stop_port" | "stop_agent_ports")
+            Some("stop_port" | "stop_agent_ports" | "plan_stack_action")
         ) {
             tool["inputSchema"]["if"] =
                 json!({"required": ["dry_run"], "properties": {"dry_run": {"enum": [false]}}});

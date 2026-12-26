@@ -51,12 +51,13 @@ pub enum ProtoFilter {
     Udp,
 }
 
-/// Top-level tab: the port table, the service graph or the agents map.
+/// Top-level tab: the port table, the service graph, the agents map, or Needs you.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Ports,
     Graph,
     Agents,
+    Needs,
 }
 
 pub enum Modal {
@@ -108,6 +109,10 @@ pub struct App {
     pub graph: GraphView,
     /// Agent attribution collected on the worker alongside the current engine snapshot.
     pub agents: Option<holdmap_core::agents::AgentsReport>,
+    /// The shared Needs you list for the latest scan.
+    pub needs: Vec<holdmap_core::attention::AttentionItem>,
+    /// Selected Needs you row.
+    pub needs_idx: usize,
     /// Selected agent index in `agents.agents`.
     pub agent_idx: usize,
     pub agent_query: String,
@@ -164,6 +169,8 @@ impl App {
             tab: Tab::Ports,
             graph: GraphView::new(),
             agents: None,
+            needs: Vec::new(),
+            needs_idx: 0,
             agent_idx: 0,
             agent_query: String::new(),
             agent_searching: false,
@@ -351,10 +358,40 @@ impl App {
                 self.rebuild();
                 self.rebuild_graph();
                 self.set_agents_report(agents);
+                self.refresh_needs();
             }
             Err(error) => self.error = Some(error),
         }
         true
+    }
+
+    fn refresh_needs(&mut self) {
+        let entries = self
+            .engine
+            .as_ref()
+            .map(|e| e.snapshot().entries.as_slice());
+        let extra = match self.agents.as_ref() {
+            Some(report) => holdmap_analyzers::needs::insight_items(
+                &crate::analyzers::service().insights(),
+                report,
+            ),
+            None => Vec::new(),
+        };
+        let changed = self
+            .agents
+            .as_ref()
+            .map(holdmap_analyzers::needs::trust_changes)
+            .unwrap_or_default();
+        self.needs = holdmap_core::attention::attention_with(
+            entries,
+            self.agents.as_ref(),
+            extra,
+            0,
+            &changed,
+        );
+        if self.needs_idx >= self.needs.len() {
+            self.needs_idx = self.needs.len().saturating_sub(1);
+        }
     }
 
     pub fn filter(&self) -> Filter {
@@ -445,6 +482,10 @@ impl App {
             }
             Tab::Agents => {
                 self.stop_capability_inspection();
+                self.refresh_needs();
+                self.tab = Tab::Needs;
+            }
+            Tab::Needs => {
                 self.tab = Tab::Ports;
             }
         }
@@ -455,6 +496,10 @@ impl App {
         self.agent_searching = false;
         match self.tab {
             Tab::Ports => {
+                self.refresh_needs();
+                self.tab = Tab::Needs;
+            }
+            Tab::Needs => {
                 self.rebuild_agents();
                 self.tab = Tab::Agents;
             }
@@ -589,6 +634,48 @@ impl App {
         let cur = self.state.selected().unwrap_or(0) as isize;
         let next = (cur + delta).clamp(0, self.rows.len() as isize - 1);
         self.state.select(Some(next as usize));
+    }
+
+    fn open_need(&mut self) {
+        let Some(item) = self.needs.get(self.needs_idx) else {
+            return;
+        };
+        match &item.target {
+            holdmap_core::attention::Target::List { entry_id } => {
+                self.tab = Tab::Ports;
+                if let Some(i) = self.rows.iter().position(|row| row.id == *entry_id) {
+                    self.state.select(Some(i));
+                }
+            }
+            holdmap_core::attention::Target::Agents { agent_id } => {
+                self.tab = Tab::Agents;
+                if let Some(i) = self
+                    .agents
+                    .as_ref()
+                    .and_then(|r| r.agents.iter().position(|a| a.id == *agent_id))
+                {
+                    self.agent_idx = i;
+                }
+            }
+        }
+    }
+
+    fn stop_need(&mut self) {
+        let Some(item) = self.needs.get(self.needs_idx) else {
+            return;
+        };
+        let Some(stop) = &item.stop else {
+            return;
+        };
+        match stop {
+            holdmap_core::attention::Stop::Entry { entry_id } => {
+                if let Some(i) = self.rows.iter().position(|row| row.id == *entry_id) {
+                    self.state.select(Some(i));
+                    self.request_stop(false);
+                }
+            }
+            holdmap_core::attention::Stop::Agent { .. } => self.request_stop_agent_ports(),
+        }
     }
 
     fn request_stop(&mut self, force: bool) {
@@ -993,6 +1080,26 @@ impl App {
                 _ => {}
             }
         }
+        if self.tab == Tab::Needs {
+            match k.code {
+                KeyCode::Down | KeyCode::Char('j') => {
+                    if self.needs_idx + 1 < self.needs.len() {
+                        self.needs_idx += 1;
+                    }
+                }
+                KeyCode::Up | KeyCode::Char('k') => {
+                    self.needs_idx = self.needs_idx.saturating_sub(1);
+                }
+                KeyCode::Esc => self.request_quit(),
+                KeyCode::Char('q') => self.request_quit(),
+                KeyCode::Char('?') => self.modal = Modal::Help,
+                KeyCode::Char('r') | KeyCode::F(5) => self.start_scan_force(),
+                KeyCode::Enter => self.open_need(),
+                KeyCode::Char('x') => self.stop_need(),
+                _ => {}
+            }
+            return;
+        }
         if self.tab == Tab::Agents {
             match k.code {
                 KeyCode::Down | KeyCode::Char('j') => self.move_agent(1),
@@ -1384,7 +1491,7 @@ mod lifecycle_tests {
 
     #[test]
     fn refresh_during_a_scan_queues_one_followup_without_starting_parallel_collection() {
-        for tab in [Tab::Ports, Tab::Graph, Tab::Agents] {
+        for tab in [Tab::Ports, Tab::Graph, Tab::Agents, Tab::Needs] {
             let mut app = quiet_app();
             app.tab = tab;
             for key in [KeyCode::F(5), KeyCode::Char('r'), KeyCode::F(5)] {
@@ -1680,6 +1787,7 @@ mod input_tests {
                 Tab::Ports => &app.query,
                 Tab::Graph => &app.graph.query,
                 Tab::Agents => &app.agent_query,
+                Tab::Needs => &app.query,
             };
             assert_eq!(query, "x y q v");
             assert!(app.searching || app.agent_searching);
@@ -1841,6 +1949,7 @@ mod input_tests {
                 Tab::Ports => &app.query,
                 Tab::Graph => &app.graph.query,
                 Tab::Agents => &app.agent_query,
+                Tab::Needs => &app.query,
             };
             assert_eq!(query.len(), super::super::input::MAX_SEARCH_BYTES);
             assert!(matches!(app.modal, Modal::None));

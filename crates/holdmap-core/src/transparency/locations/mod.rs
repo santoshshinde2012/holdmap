@@ -330,7 +330,7 @@ pub fn specs(product: &str, platform: &str) -> Vec<LocationSpec> {
         "codex" | "codex-desktop" => codex::specs(platform),
         "cursor" | "cursor-agent" => cursor::specs(platform),
         "gemini" => gemini::specs(platform),
-        "copilot" => copilot::vscode(),
+        "copilot" => copilot::vscode(platform),
         "copilot-cli" => copilot::cli(),
         "windsurf" => windsurf::specs(),
         "cline" => cline::specs(),

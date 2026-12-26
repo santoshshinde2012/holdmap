@@ -106,7 +106,7 @@
   const top = $derived(data ? chartTop(data.cpuHistory) : 0);
   const spark = $derived(sparkPath(data?.cpuHistory ?? [], SPARK_W, SPARK_H));
   const cells = $derived(attentionCells(data?.attentionHistory ?? []));
-  const cpu = $derived(cpuParts(data?.cpu ?? null));
+  const cpu = $derived(cpuParts(data?.cpu ?? null, data?.cpuUnknown));
   const ram = $derived(bytesParts(data?.memory ?? null));
   // Never read anything: say so everywhere, instead of "Checking…" forever.
   const offline = $derived(failed && !data);
@@ -232,6 +232,7 @@
                 <span class="text">{dev.label}</span>
                 <span class="pill {dev.exposed ? 'medium' : 'gray'}">{dev.exposed ? "Network" : "Local"}</span>
               </button>
+              {#if dev.stop}<button type="button" class="sec-action" onclick={() => go(dev.stop!)}>Stop…</button>{/if}
             </li>
           {/each}
         </ul>
@@ -239,6 +240,41 @@
         <p class="quiet">Shows up after the next scan.</p>
       {/if}
     </section>
+
+    {#if data?.changes?.length}
+    <section class="sec" aria-labelledby="sec-changes" data-section="changes">
+      <div class="sec-head"><h2 id="sec-changes">Recent changes</h2></div>
+      <ul class="rows">
+        {#each data.changes as change (change.at + change.text)}
+          <li><button type="button" class="row" onclick={() => go(change.action)}><span class="text">{change.text}</span></button></li>
+        {/each}
+      </ul>
+    </section>
+    {/if}
+
+    {#if data?.stacks?.length}
+    <section class="sec" aria-labelledby="sec-stacks" data-section="stacks">
+      <div class="sec-head">
+        <h2 id="sec-stacks">Stacks</h2>
+        <span class="count">{data.stacks.length}</span>
+      </div>
+      <ul class="rows">
+        {#each data.stacks as stack (stack.start)}
+          <li>
+            <div class="row stack-row">
+              <span class="text">{stack.name}</span>
+              <span class="pill gray">{stack.status}</span>
+            </div>
+            <div class="stack-acts">
+              <button type="button" class="sec-action" onclick={() => go(stack.start)}>Start…</button>
+              <button type="button" class="sec-action" onclick={() => go(stack.stop)}>Stop…</button>
+              <button type="button" class="sec-action" onclick={() => go(stack.restart)}>Restart…</button>
+            </div>
+          </li>
+        {/each}
+      </ul>
+    </section>
+    {/if}
 
     <section class="sec" aria-labelledby="sec-agents" data-section="agents">
       <div class="sec-head">
@@ -256,9 +292,9 @@
           </div>
           <ul class="rows">
             {#each data?.topAgents ?? [] as agent (agent.action)}
-              {@const usage = agent.cpu === null ? "…" : cpuText(agent.cpu)}
+              {@const usage = agent.cpu === null ? "unknown" : cpuText(agent.cpu)}
               <li>
-                <button type="button" class="trow" title={agentSummary(agent)} onclick={() => go(agent.action)}>
+                <button type="button" class="trow" title={agent.cpu === null ? (agent.cpuUnknown ?? "CPU unknown") : agentSummary(agent)} onclick={() => go(agent.action)}>
                   <span class="name">
                     <span class="who"><b>{agent.name}</b>{#if agent.place}{" "}<span class="place">· {agent.place}</span>{/if}</span>
                     <span class="meter" aria-hidden="true"><i style="width: {share(agent.memory)}%"></i></span>
@@ -276,7 +312,7 @@
             <p class="tools-label" id="dev-tools">Developer tools <span class="hint">not agents, not counted above</span></p>
             <ul class="rows" aria-labelledby="dev-tools">
               {#each tools as tool (tool.action)}
-                {@const usage = tool.cpu === null ? "…" : cpuText(tool.cpu)}
+                {@const usage = tool.cpu === null ? "unknown" : cpuText(tool.cpu)}
                 <li>
                   <button type="button" class="trow tool" title={`${agentSummary(tool)} (developer tool)`} onclick={() => go(tool.action)}>
                     <span class="name">
@@ -469,6 +505,9 @@
   /* Rows. */
   .rows { list-style: none; margin: 0; padding: 0; }
   .row, .trow { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 8px; margin: 0 -8px; width: calc(100% + 16px); border: 0; border-radius: var(--r-sm); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .stack-row { cursor: default; }
+  .stack-acts { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 0 6px; }
+  .stack-acts .sec-action { margin-left: 0; color: var(--text); }
   .row:has(.wrap) { align-items: flex-start; }
   .row:hover, .trow:hover { background: var(--row-hover); }
   .row:focus-visible, .trow:focus-visible, .link:focus-visible, .btn:focus-visible, .icon-btn:focus-visible, .sec-action:focus-visible, .settings button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }

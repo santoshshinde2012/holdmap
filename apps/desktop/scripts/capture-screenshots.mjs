@@ -187,7 +187,7 @@ async function openAnalyzerGraph(page, pipeline = false) {
   await page.getByRole("radio", { name: /^Agents/ }).click();
   await page.getByRole("radio", { name: /^Security\b/ }).click();
   const insights = page.getByRole("region", { name: "Security workspace", exact: true });
-  await insights.getByRole("radio", { name: /^Pipeline/ }).click();
+  await insights.getByRole("radio", { name: /^Analyzers/ }).click();
   const overview = insights.getByRole("group", { name: "Analyzers and the agents they cover", exact: true });
   await expect(overview.locator(".svelte-flow")).toBeVisible();
   await overview.locator('[data-graph-node="analyzer:nvidia.skillspector"]').click();
@@ -341,7 +341,8 @@ async function install(page, status) {
   return dialog;
 }
 async function results(page) {
-  const security = await securityTab(page, /^Results/);
+  const security = await securityTab(page, /^Findings/);
+  await security.getByRole("button", { name: "Table", exact: true }).click();
   await expect(security.locator("[data-results-table]").first()).toBeVisible();
   return security;
 }
@@ -388,7 +389,8 @@ const walkthrough = [
     const security = await securityTab(page);
     await security.getByRole("button", { name: "Rescan", exact: true }).click();
     await expect(page.locator("[data-status-run]")).toContainText("Scan done", { timeout: 15_000 });
-    await security.getByRole("radio", { name: /^Results/ }).click();
+    await security.getByRole("radio", { name: /^Findings/ }).click();
+    await security.getByRole("button", { name: "Table", exact: true }).click();
     await expect(security.locator("[data-run-changes]")).toContainText("fixed since the previous run");
   } },
   { name: "review-reason", async prepare(page) {
@@ -516,7 +518,7 @@ const captures = [
     await page.getByRole("radio", { name: /^Agents/ }).click();
     await page.getByRole("radio", { name: /^Security\b/ }).click();
     const insights = page.getByRole("region", { name: "Security workspace", exact: true });
-    await insights.getByRole("radio", { name: /^Pipeline/ }).click();
+    await insights.getByRole("radio", { name: /^Analyzers/ }).click();
     await insights.getByRole("list", { name: "Analyzers and the agents they cover (list)", exact: true }).getByRole("button", { name: /SkillSpector/ }).click();
     await insights.getByRole("button", { name: "How SkillSpector works", exact: true }).click();
     await expect(insights.getByRole("list", { name: "How SkillSpector works (list)", exact: true })).toBeVisible();

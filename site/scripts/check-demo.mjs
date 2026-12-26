@@ -202,7 +202,7 @@ try {
     await frame.getByRole("radiogroup", { name: "View", exact: true }).getByRole("radio", { name: /^Agents/ }).click();
     await frame.getByRole("radio", { name: /^Security\b/ }).click();
     const insights = frame.getByRole("region", { name: "Security workspace", exact: true });
-    await insights.getByRole("radio", { name: /^Pipeline/ }).click();
+    await insights.getByRole("radio", { name: /^Analyzers/ }).click();
     const overview = insights.getByRole("group", { name: "Analyzers and the agents they cover", exact: true });
     await overview.locator(".svelte-flow").waitFor({ timeout: 8000 });
     await overview.locator('[data-graph-node="analyzer:nvidia.skillspector"]').click();

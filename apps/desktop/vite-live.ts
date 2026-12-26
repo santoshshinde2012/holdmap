@@ -32,6 +32,11 @@ const routes: Record<string, Route> = {
   agent_flow: () => ["agents", "--flow", "--json"],
   explain: (url) => ["explain", portArg(url), "--json"],
   inspect: (url) => ["inspect", portArg(url), "--json"],
+  // Read-only. Quality counts skill text and drops it. Trust is the last fingerprint, not a new scan.
+  analyzers: () => ["analyzers", "--json"],
+  quality: () => ["analyzers", "quality", "--format", "json"],
+  skill_trust: () => ["analyzers", "skills", "--no-scan", "--format", "json"],
+  insights: () => ["insights", "--json"],
 };
 
 function repoRoot(): string {

@@ -4,6 +4,7 @@
   import Icon from "../Icon.svelte";
   import IconButton from "../ui/IconButton.svelte";
   import FindingPlace from "./FindingPlace.svelte";
+  import * as api from "../../lib/api";
   import { redactHome } from "../../lib/report-export";
   import { tooltip } from "../../lib/tooltip";
   import { PAGE_SIZE, type FindingItem, type SortKey, type SortSpec } from "../../lib/security-view";
@@ -48,7 +49,7 @@
           <td>{i.subject?.name ?? i.finding.subject}</td>
           <td class="dir"><span class="clip" use:tooltip={{ text: i.folder ? redactHome(i.folder) : "holdmap couldn't confirm the folder", mono: !!i.folder, onlyIfTruncated: true }}>{short(i.folder)}</span></td>
           <td class="dir">{#if i.where}<code class="clip" use:tooltip={{ text: i.where, mono: true, onlyIfTruncated: true }}>{i.where}</code>{:else}<span class="clip">unknown</span>{/if}</td>
-          <td class="x">{#if i.path}<IconButton size="xs" icon="copy" label="Copy path of {i.finding.title}" onclick={() => copy(i.path + (i.finding.location.line ? `:${i.finding.location.line}` : ""))} />{/if}</td>
+          <td class="x">{#if i.path}<IconButton size="xs" icon="copy" label="Copy path of {i.finding.title}" onclick={() => copy(i.path + (i.finding.location.line ? `:${i.finding.location.line}` : ""))} />{#if api.isTauri}<IconButton size="xs" icon="folder" label="Show in folder for {i.finding.title}" onclick={() => api.revealAnalyzerSubject(i.analyzer, i.finding.subject)} />{/if}{/if}</td>
         </tr>
         {#if open}
           <tr class="detail"><td colspan={COLS.length + 2}><FindingPlace item={i} />{#if i.finding.fix}<p class="fix"><b>Fix</b> {i.finding.fix}</p>{/if}{#if i.finding.note}<p class="fix"><b>Reason</b> {i.finding.note}</p>{/if}</td></tr>

@@ -44,7 +44,7 @@ server advertises.
 
 ## Tools
 
-The server has sixteen tools:
+The server has twenty tools:
 
 | Tool | What it does |
 |---|---|
@@ -58,9 +58,13 @@ The server has sixteen tools:
 | `get_agent_flow` | Observed process ancestry and live TCP relationships for agents, with typed nodes, relationships, evidence and collection limits. It does not inspect capability files or report tool invocations. |
 | `list_analyzers` | Opt-in analyzers (SkillSpector, OSV lookup and ones you added), their state, source, sandbox, declared network use, last run and the signed catalog version. Never runs, installs, adds or approves one. |
 | `list_insights` | Stored findings from approved analyzers about agents' skills and MCP packages, filtered by analyzer, agent, severity or state. Never runs analyzers. |
+| `list_skill_quality` | Whether each discovered skill would load, and whether it is good or best. The text names each metric that still needs a change, including a skill on an agent that is not running. Instruction text is counted and then dropped. Never executes a skill. |
 | `list_skill_trust` | Each skill's trust from the last scan the user ran: changed since trusted, new or trusted, with fingerprint, first seen and a names-and-sizes-only change summary. Never reads folders. |
 | `list_risks` | Banded risk per agent and per skill folder (named by its skills, never a path) from stored findings and skill trust, with the counts and findings behind each band. Never runs analyzers. |
 | `list_needs` | The "needs you" list from Home: exposed agents, root or wider access, risky settings, unpinned MCP servers, open dev servers and analyzer findings, with a stop to preview where that's the usual fix. Read-only. |
+| `list_changes` | The kept local timeline of names, ports and times. |
+| `list_stacks` | Project stacks from `.holdmap.toml`, with trust from the same file check the CLI uses. |
+| `plan_stack_action` | Preview a stack start, stop or restart. Execution needs a matching one-use `confirmation_id`. Untrusted files are refused. |
 | `stop_agent_ports` | Preview the unprotected ports started by matching agents; execute the retained plans with a one-use `confirmation_id`. Defaults to `dry_run: true`. |
 | `plan_cluster_stop` | A dry-run, dependency-ordered plan for stopping a cluster. Never executes. |
 | `stop_port` | Preview a port owner's stop plan; execute with a matching one-use `confirmation_id` and verify the port is free. Defaults to `dry_run: true`. |

@@ -52,8 +52,10 @@
   const approved = $derived(insightsStore.analyzers.filter((a) => a.state === "approved"));
 
   if (!securityTab.value) securityTab.value = insightsStore.analyzers.some((a) => a.state === "approved") ? "findings" : "analyzers";
-  const tab = $derived<SecurityTab>(securityTab.value ?? "findings");
+  const tab = $derived<SecurityTab>(securityTab.value === "results" ? "findings" : securityTab.value === "graph" ? "analyzers" : securityTab.value ?? "findings");
   const setTab = (t: SecurityTab) => (securityTab.value = t);
+  let findingsTable = $state(false);
+  $effect(() => { if (securityTab.value === "results") findingsTable = true; });
   const pipeline = $derived(securityTab.pipeline);
   // Opening Security from an agent (its card's "Open Security") scopes the findings to it.
   const fromApp = $derived(report?.agents.find((a) => a.id === selectedAgent)?.product ?? null);
@@ -80,7 +82,7 @@
   let graphs = $state<AnalyzerGraphs | null>(null);
   let graphError = $state(false);
   $effect(() => {
-    if (tab !== "graph" || graphs) return;
+    if (tab !== "analyzers" || graphs) return;
     graphError = false;
     loadAnalyzerGraphs().then((g) => (graphs = g), (e) => { console.error("Couldn't load the analyzer graphs", e); graphError = true; });
   });
@@ -96,12 +98,13 @@
   const agentNames = $derived(new Map([...Object.entries(KNOWN_AGENT_NAMES), ...(report?.agents ?? []).map((a) => [a.product, a.name] as const), ...agents.map((a) => [a.product, a.name] as const)]));
   const trustAlerts = $derived(trustStore.alerting.length);
   const nextScan = $derived(scheduler.driver?.enabled ? scheduler.driver.nextMs : null);
-  function showPipeline(id: string) { securityTab.pipeline = id; setTab("graph"); }
+  function showPipeline(id: string) { securityTab.pipeline = id; setTab("analyzers"); }
 </script>
 
 <section id="agent-insights" class="ws" aria-label="Security workspace">
   <header class="head">
-    <div class="tabs"><SegmentedControl bind:value={() => tab, setTab} label="Security view" options={[{ value: "findings", label: "Findings", count: summary.open || null, countLabel: `${summary.open} open` }, { value: "results", label: "Results" }, { value: "risks", label: "Risks" }, { value: "skills", label: "Skills", count: trustAlerts || null, countLabel: `${trustAlerts} need a look` }, { value: "analyzers", label: "Analyzers" }, { value: "graph", label: "Pipeline" }]} /></div>
+    <div class="tabs"><SegmentedControl bind:value={() => tab, setTab} label="Security view" options={[{ value: "findings", label: "Findings", count: summary.open || null, countLabel: `${summary.open} open` }, { value: "risks", label: "Risks" }, { value: "skills", label: "Skills", count: trustAlerts || null, countLabel: `${trustAlerts} need a look` }, { value: "analyzers", label: "Analyzers" }]} /></div>
+    {#if tab === "findings"}<div class="tools"><ActionPill toggle label="Table" pressed={findingsTable} onclick={() => (findingsTable = !findingsTable)} /></div>{/if}
     <div class="tools">
       <ActionPill icon="refresh" label="Rescan" disabled={!approved.length || securityRuns.busy} title={approved.length ? undefined : "Turn on an analyzer first"} onclick={() => securityRuns.start(approved)} />
       {#if nextScan}<span class="next" title="Scheduled scans run only while holdmap is open">Next scan {untilLabel(nextScan, Date.now())}</span>{/if}
@@ -136,15 +139,6 @@
 
   {#if tab === "analyzers"}
     <AnalyzerGallery {onsettings} onpipeline={showPipeline} />
-  {:else if tab === "results"}
-    <p class="note" data-export-scope><Icon name="info" size={12} />Exports carry {included.replace("Only what's on screen: ", "only what's on screen — ")} ({exportable.length}).</p>
-    <FindingsPanel {agents} bind:filter view="table" onsetup={() => setTab("analyzers")} />
-    <RunHistory analyzers={insightsStore.analyzers} version={securityRuns.finishedAt ?? 0} />
-  {:else if tab === "risks"}
-    {#await loadRiskPanel()}<p class="sub" role="status">Loading…</p>{:then { default: RiskPanel }}<RiskPanel {agentNames} />{:catch}<p class="sub" role="alert">Couldn't load top risks. Reopen this tab to try again.</p>{/await}
-  {:else if tab === "skills"}
-    {#await loadSkillTrustPanel()}<p class="sub" role="status">Loading…</p>{:then { default: SkillTrustPanel }}<SkillTrustPanel {agentNames} />{:catch}<p class="sub" role="alert">Couldn't load skill trust. Reopen this tab to try again.</p>{/await}
-  {:else if tab === "graph"}
     <div class="graphs">
       {#if !graphs}
         <p class="sub" role="status">{graphError ? "Couldn't load the graphs. Reopen this tab to try again." : "Loading…"}</p>
@@ -157,11 +151,17 @@
         <div class="frame"><graphs.AnalyzerOverview {report} height={440} onpipeline={(id) => (securityTab.pipeline = id)} /></div>
       {/if}
     </div>
+  {:else if tab === "risks"}
+    {#await loadRiskPanel()}<p class="sub" role="status">Loading…</p>{:then { default: RiskPanel }}<RiskPanel {agentNames} />{:catch}<p class="sub" role="alert">Couldn't load top risks. Reopen this tab to try again.</p>{/await}
+  {:else if tab === "skills"}
+    {#await loadSkillTrustPanel()}<p class="sub" role="status">Loading…</p>{:then { default: SkillTrustPanel }}<SkillTrustPanel {agentNames} skills={inv.flatMap((item) => item.capabilities?.skills ?? [])} />{:catch}<p class="sub" role="alert">Couldn't load skill trust. Reopen this tab to try again.</p>{/await}
   {:else}
     {#if filter.agent && summary.open > exportable.length}
       <p class="scope" role="status" data-findings-scope>Scoped to <b>{agentNames.get(filter.agent) ?? filter.agent}</b> · {exportable.length} of {summary.open} open<button type="button" class="link" onclick={() => (filter = { ...filter, agent: null })}>Show all</button></p>
     {/if}
-    <FindingsPanel {agents} bind:filter onsetup={() => setTab("analyzers")} />
+    {#if findingsTable}<p class="note" data-export-scope><Icon name="info" size={12} />Exports carry {included.replace("Only what's on screen: ", "only what's on screen — ")} ({exportable.length}).</p>{/if}
+    <FindingsPanel {agents} bind:filter view={findingsTable ? "table" : "list"} onsetup={() => setTab("analyzers")} />
+    {#if findingsTable}<RunHistory analyzers={insightsStore.analyzers} version={securityRuns.finishedAt ?? 0} />{/if}
   {/if}
   <SkillExplainer />
   </div>

@@ -52,9 +52,13 @@
   function requestFocus(id: string) { focusRequest = { id, version: (focusRequest?.version ?? 0) + 1 }; }
   /** A cluster whose members are highlighted from its header; independent of the selection. */
   let clusterFocus = $state<string | null>(null);
+  let neighborFocus = $state(false);
+  let collapsed = $state<Set<string>>(new Set());
+  let agentOverlay = $state(false);
   setContext("graph-actions", {
     stopCluster: (name: string) => onstopcluster(name),
     focusCluster: (id: string) => { clusterFocus = clusterFocus === id ? null : id; },
+    collapseCluster: (id: string) => { const next = new Set(collapsed); if (next.has(id)) next.delete(id); else next.add(id); collapsed = next; },
   });
   setContext("service-graph-actions", {
     select: (node: GraphNode) => { requestFocus(node.id); onselect(node); },
@@ -101,7 +105,7 @@
   const flow = $derived.by(() => {
     if (!shown) return { nodes: [] as FlowNode[], edges: [] as FlowEdge[] };
     const cluster = focusedCluster;
-    const base = toFlow(shown, positions, { focus: cluster ? null : hover ?? selectedNode, selectedId: selectedNode, animate: animate && !reduced, direction: effectiveMode === "layered" ? direction : "LR" });
+    const base = toFlow(shown, positions, { focus: neighborFocus && selectedNode ? selectedNode : cluster ? null : hover ?? selectedNode, selectedId: selectedNode, animate: animate && !reduced, direction: effectiveMode === "layered" ? direction : "LR", hideUnrelated: neighborFocus && !!selectedNode, collapsed, agentOf: agentOverlay ? (node) => agents.find((a) => node.pids.includes(a.pid) || a.process_ids?.includes(node.root_pid ?? -1))?.name ?? null : undefined });
     if (!cluster) return base;
     const members = new Set(cluster.nodes);
     return {
@@ -239,6 +243,8 @@
           {#if ontoggleall}
             <ActionPill size="compact" toggle icon="layers" label="All services" pressed={all} title="Include local apps and system services alongside your development services" onclick={ontoggleall} />
           {/if}
+          <ActionPill size="compact" toggle label="Focus" pressed={neighborFocus} disabled={!selectedNode} title="Show the selected service and its neighbours" onclick={() => (neighborFocus = !neighborFocus)} />
+          <ActionPill size="compact" toggle label="Agents" pressed={agentOverlay} title="Tint services by the agent that started them" onclick={() => (agentOverlay = !agentOverlay)} />
           <ActionDock hinge={false} animate={false} size="compact" label="Layout" value={effectiveMode}
             options={[{ value: "layered", label: "Layered", icon: "layers", title: "Arrange services from clients to dependencies" },
               { value: "force", label: "Force", icon: "radar", title: forceLimited ? "Force is available for up to " + FORCE_NODE_LIMIT + " services. Layered keeps larger graphs responsive." : "Group connected services, with disconnected groups packed nearby", disabled: forceLimited }]}

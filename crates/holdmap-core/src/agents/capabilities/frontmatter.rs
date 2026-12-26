@@ -8,10 +8,33 @@ const MAX_EVENTS: usize = 256;
 const MAX_DEPTH: usize = 8;
 type Metadata = (Option<String>, Option<String>);
 
+/// The two header fields a loader needs, plus why a field was dropped.
+pub(super) struct HeaderRead {
+    /// A name that passed the safety filter.
+    pub name: Option<String>,
+    /// The name key was present and the safety filter rejected it.
+    pub name_rejected: bool,
+    /// A description that passed the safety filter, trimmed for display.
+    pub description: Option<String>,
+    /// Characters in the folded description before display trimming.
+    pub description_chars: usize,
+    /// The description key was present and the safety filter rejected it.
+    pub description_rejected: bool,
+    /// Recognized optional fields have the shape a loader accepts. Their values are not kept.
+    pub shape_ok: bool,
+    /// Why `shape_ok` is false. A fixed sentence, never the field value.
+    pub shape_detail: Option<&'static str>,
+}
+
 /// Parse only the strict opening/closing `---` header in this already bounded prefix.
 /// Bytes following its delimiter are not decoded, parsed, retained or executed.
 /// A final line without a newline is complete only when the bounded reader observed EOF.
 pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
+    read_header(prefix, at_eof).map(|header| (header.name, header.description))
+}
+
+/// Same header parse as [`parse`], keeping why a name or description was dropped.
+pub(super) fn read_header(prefix: &[u8], at_eof: bool) -> Option<HeaderRead> {
     if prefix.len() > MAX_HEADER_BYTES {
         return None;
     }
@@ -38,7 +61,13 @@ pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
     let mut key: Option<String> = None;
     let mut keys = HashSet::new();
     let mut name = None;
+    let mut name_rejected = false;
     let mut description = None;
+    let mut description_chars = 0;
+    let mut description_rejected = false;
+    let mut shape_ok = true;
+    let mut shape_detail = None;
+    let mut in_metadata = false;
     for (index, event) in Parser::new_from_str(header).enumerate() {
         if index >= MAX_EVENTS {
             return None;
@@ -60,8 +89,17 @@ pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
                         return None;
                     }
                     root = true;
-                } else if depth == 1 && !skip_collection(&mut key) {
-                    return None;
+                } else if depth == 1 {
+                    match take_key(&mut key)?.as_str() {
+                        "name" | "description" => return None,
+                        "license" | "compatibility" | "allowed-tools" => {
+                            mark_shape(&mut shape_ok, &mut shape_detail, TEXT_FIELD)
+                        }
+                        "metadata" => in_metadata = true,
+                        _ => {}
+                    }
+                } else if in_metadata {
+                    mark_shape(&mut shape_ok, &mut shape_detail, METADATA_FIELD);
                 }
                 depth += 1;
             }
@@ -69,13 +107,25 @@ pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
                 if anchor != 0 || tag.is_some() || depth == 0 || depth >= MAX_DEPTH {
                     return None;
                 }
-                if depth == 1 && !skip_collection(&mut key) {
-                    return None;
+                if depth == 1 {
+                    match take_key(&mut key)?.as_str() {
+                        "name" | "description" => return None,
+                        "license" | "compatibility" | "allowed-tools" => {
+                            mark_shape(&mut shape_ok, &mut shape_detail, TEXT_FIELD)
+                        }
+                        "metadata" => mark_shape(&mut shape_ok, &mut shape_detail, METADATA_FIELD),
+                        _ => {}
+                    }
+                } else if in_metadata {
+                    mark_shape(&mut shape_ok, &mut shape_detail, METADATA_FIELD);
                 }
                 depth += 1;
             }
             Event::MappingEnd | Event::SequenceEnd => {
                 depth = depth.checked_sub(1)?;
+                if depth <= 1 {
+                    in_metadata = false;
+                }
                 if depth == 0 {
                     complete = true;
                 }
@@ -87,8 +137,33 @@ pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
                 if depth == 1 {
                     if let Some(key) = key.take() {
                         match key.as_str() {
-                            "name" => name = safe_name(&value),
-                            "description" => description = safe_description(&value),
+                            "name" => {
+                                name = safe_name(&value);
+                                name_rejected = name.is_none();
+                            }
+                            "description" => {
+                                description_chars = value
+                                    .split_whitespace()
+                                    .collect::<Vec<_>>()
+                                    .join(" ")
+                                    .chars()
+                                    .count();
+                                description = safe_description(&value);
+                                description_rejected = description.is_none();
+                            }
+                            "compatibility" => {
+                                let count = value.chars().count();
+                                if !(1..=500).contains(&count) {
+                                    mark_shape(
+                                        &mut shape_ok,
+                                        &mut shape_detail,
+                                        COMPATIBILITY_FIELD,
+                                    );
+                                }
+                            }
+                            "metadata" => {
+                                mark_shape(&mut shape_ok, &mut shape_detail, METADATA_FIELD);
+                            }
                             _ => {}
                         }
                     } else {
@@ -106,8 +181,17 @@ pub(super) fn parse(prefix: &[u8], at_eof: bool) -> Option<Metadata> {
                 }
             }
             Event::StreamEnd => {
-                return (root && complete && documents == 1 && key.is_none())
-                    .then_some((name, description));
+                return (root && complete && documents == 1 && key.is_none()).then_some(
+                    HeaderRead {
+                        name,
+                        name_rejected,
+                        description,
+                        description_chars,
+                        description_rejected,
+                        shape_ok,
+                        shape_detail,
+                    },
+                );
             }
         }
     }
@@ -119,9 +203,19 @@ fn line(line: &[u8]) -> &[u8] {
     line.strip_suffix(b"\r").unwrap_or(line)
 }
 
-fn skip_collection(key: &mut Option<String>) -> bool {
+const TEXT_FIELD: &str = "license, compatibility and allowed-tools have to be text.";
+const COMPATIBILITY_FIELD: &str = "compatibility has to be 1 to 500 characters.";
+const METADATA_FIELD: &str = "metadata has to be a map of text values.";
+
+fn take_key(key: &mut Option<String>) -> Option<String> {
     key.take()
-        .is_some_and(|key| !matches!(key.as_str(), "name" | "description"))
+}
+
+fn mark_shape(ok: &mut bool, detail: &mut Option<&'static str>, message: &'static str) {
+    if *ok {
+        *ok = false;
+        *detail = Some(message);
+    }
 }
 
 fn safe_name(value: &str) -> Option<String> {
@@ -266,6 +360,32 @@ mod tests {
             assert_eq!(metadata.0.as_deref(), Some("review"));
             assert_eq!(metadata.1.as_deref(), Some("Review code"));
         }
+    }
+
+    #[test]
+    fn optional_fields_keep_their_values_out_and_reject_the_wrong_shape() {
+        let valid = read_header(
+            b"---\nname: review\ndescription: Review code\nlicense: Apache-2.0\nmetadata: {author: example}\n---\n",
+            true,
+        )
+        .unwrap();
+        assert!(valid.shape_ok);
+        assert_eq!(valid.name.as_deref(), Some("review"));
+        let license = read_header(
+            b"---\nname: review\ndescription: Review code\nlicense:\n  - Apache-2.0\n---\n",
+            true,
+        )
+        .unwrap();
+        assert!(!license.shape_ok);
+        assert_eq!(license.name.as_deref(), Some("review"));
+        assert!(license.shape_detail.unwrap().contains("text"));
+        let long = format!(
+            "---\nname: review\ndescription: Review code\ncompatibility: {}\n---\n",
+            "x".repeat(501)
+        );
+        let compatibility = read_header(long.as_bytes(), true).unwrap();
+        assert!(!compatibility.shape_ok);
+        assert!(!format!("{:?}", compatibility.shape_detail).contains(&"x".repeat(40)));
     }
 
     #[test]

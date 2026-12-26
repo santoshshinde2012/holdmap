@@ -355,21 +355,86 @@ pub(super) fn call(
         }
         "list_analyzers" => Ok(crate::analyzers::list(&analyzer_service())),
         "list_insights" => Ok(crate::analyzers::insights(&analyzer_service(), args)),
+        "list_skill_quality" => {
+            let report = engine()?.agents_with_capabilities();
+            Ok(crate::quality::list(&report, args))
+        }
         "list_skill_trust" => Ok(crate::trust::skills(&skill_trust().report(), args)),
         "list_risks" => Ok(crate::trust::list_risks(
             &analyzer_service().insights(),
             &skill_trust().report(),
             args,
         )),
+        "list_changes" => {
+            let limit = args["limit"].as_u64().unwrap_or(20).clamp(1, 200) as usize;
+            let events = holdmap_core::changes::list(
+                holdmap_core::store::Store::open_default().dir(),
+                limit,
+            );
+            let text = if events.is_empty() {
+                "No recent changes.".into()
+            } else {
+                events
+                    .iter()
+                    .map(|e| e.text.as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            Ok((text, json!({ "events": events })))
+        }
+        "list_stacks" => {
+            let e = engine()?;
+            let report = e.agents();
+            let snap = e.snapshot();
+            let mut stacks = Vec::new();
+            let mut seen = std::collections::BTreeSet::new();
+            for agent in &report.agents {
+                for folder in &agent.folders {
+                    let Some(file) = holdmap_core::stack::find(&folder.path) else {
+                        continue;
+                    };
+                    if !seen.insert(file.clone()) {
+                        continue;
+                    }
+                    let trusted = holdmap_core::stack::check_trusted(&file);
+                    match holdmap_core::stack::load(&file) {
+                        Ok(stack) => stacks.push(json!({
+                            "name": stack.name,
+                            "file": file.display().to_string(),
+                            "trusted": trusted.is_ok(),
+                            "trust_reason": trusted.err().map(|e| e.to_string()),
+                            "services": stack.status(snap).into_iter().map(|s| json!({
+                                "name": s.name, "port": s.port, "state": format!("{:?}", s.state).to_lowercase()
+                            })).collect::<Vec<_>>(),
+                        })),
+                        Err(error) => stacks.push(json!({
+                            "name": file.file_name().and_then(|n| n.to_str()).unwrap_or("stack"),
+                            "file": file.display().to_string(),
+                            "trusted": false,
+                            "trust_reason": error.to_string(),
+                            "services": [],
+                        })),
+                    }
+                }
+            }
+            Ok((
+                format!("{} stacks", stacks.len()),
+                json!({ "stacks": stacks }),
+            ))
+        }
+        "plan_stack_action" => plan_stack_action(args, confirmations),
         "list_needs" => {
             let e = engine()?;
             let report = e.agents_with_capabilities();
             let extra =
                 holdmap_analyzers::needs::insight_items(&analyzer_service().insights(), &report);
-            let items = holdmap_core::attention::attention(
+            let changed = holdmap_analyzers::needs::trust_changes(&report);
+            let items = holdmap_core::attention::attention_with(
                 Some(&e.snapshot().entries),
                 Some(&report),
                 extra,
+                0,
+                &changed,
             );
             Ok(crate::needs::result(&items))
         }
@@ -539,6 +604,219 @@ fn agent_flow_result(report: holdmap_core::agents::AgentFlowReport) -> (String, 
 pub(super) fn validate_args(name: &str, args: &Value) -> Result<(), ToolError> {
     let definition = super::catalog::definition(name).ok_or(ToolError::Unknown)?;
     super::validation::validate(args, &definition["inputSchema"]).map_err(ToolError::Failed)
+}
+
+fn plan_stack_action(
+    args: &Value,
+    _confirmations: &mut crate::confirmation::Confirmations,
+) -> Result<(String, Value), ToolError> {
+    use std::collections::HashMap;
+    use std::sync::{Mutex, OnceLock};
+    use std::time::{Duration, Instant};
+
+    struct Pending {
+        file: String,
+        action: String,
+        lines: Vec<String>,
+        at: Instant,
+    }
+    static PENDING: OnceLock<Mutex<HashMap<String, Pending>>> = OnceLock::new();
+    let pending = PENDING.get_or_init(|| Mutex::new(HashMap::new()));
+
+    let file = args["file"]
+        .as_str()
+        .filter(|s| !s.trim().is_empty())
+        .ok_or_else(|| ToolError::Failed("`file` is required".into()))?;
+    let action = args["action"]
+        .as_str()
+        .ok_or_else(|| ToolError::Failed("`action` is required".into()))?;
+    if !matches!(action, "start" | "stop" | "restart") {
+        return Err(ToolError::Failed("Choose start, stop or restart.".into()));
+    }
+    let path = std::path::PathBuf::from(file);
+    holdmap_core::stack::check_trusted(&path).map_err(|e| ToolError::Failed(e.to_string()))?;
+    let stack = holdmap_core::stack::load(&path).map_err(|e| ToolError::Failed(e.to_string()))?;
+    let lines = stack_plan_lines(&stack, action)?;
+    let dry_run = args["dry_run"].as_bool().unwrap_or(true);
+    if dry_run {
+        let id = format!(
+            "stack-{}-{}",
+            std::process::id(),
+            holdmap_core::util::now_ms()
+        );
+        pending
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(
+                id.clone(),
+                Pending {
+                    file: file.into(),
+                    action: action.into(),
+                    lines: lines.clone(),
+                    at: Instant::now(),
+                },
+            );
+        let text = format!("{} {action}\n{}", stack.name, lines.join("\n"));
+        return Ok((
+            text,
+            json!({
+                "name": stack.name,
+                "action": action,
+                "lines": lines,
+                "dry_run": true,
+                "confirmation_id": id,
+            }),
+        ));
+    }
+    let id = args["confirmation_id"]
+        .as_str()
+        .ok_or_else(|| ToolError::Failed("`confirmation_id` is required to execute".into()))?;
+    let reviewed = pending
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .remove(id)
+        .ok_or_else(|| {
+            ToolError::Failed("That stack preview expired or was already used.".into())
+        })?;
+    if reviewed.file != file
+        || reviewed.action != action
+        || reviewed.lines != lines
+        || reviewed.at.elapsed() > Duration::from_secs(300)
+    {
+        return Err(ToolError::Failed(
+            "The stack plan changed. Review it again.".into(),
+        ));
+    }
+    let ran = execute_stack(&stack, action)?;
+    Ok((
+        ran.join("\n"),
+        json!({
+            "name": stack.name,
+            "action": action,
+            "lines": ran,
+            "dry_run": false,
+            "confirmation_id": null,
+        }),
+    ))
+}
+
+fn stack_plan_lines(
+    stack: &holdmap_core::stack::Stack,
+    action: &str,
+) -> Result<Vec<String>, ToolError> {
+    let err = |e: holdmap_core::stack::StackError| ToolError::Failed(e.to_string());
+    Ok(match action {
+        "start" => stack
+            .start_order(&[])
+            .map_err(err)?
+            .into_iter()
+            .map(|s| match &s.command {
+                Some(cmd) => format!("Start {} · {}", s.name, cmd),
+                None => format!("{} has no command; holdmap only checks its port", s.name),
+            })
+            .collect(),
+        "stop" => stack
+            .stop_order(&[])
+            .map_err(err)?
+            .into_iter()
+            .map(|s| format!("Stop {} on :{}", s.name, s.port.unwrap_or(0)))
+            .collect(),
+        _ => {
+            let mut lines: Vec<String> = stack
+                .stop_order(&[])
+                .map_err(err)?
+                .into_iter()
+                .map(|s| format!("Stop {} on :{}", s.name, s.port.unwrap_or(0)))
+                .collect();
+            lines.extend(
+                stack
+                    .start_order(&[])
+                    .map_err(err)?
+                    .into_iter()
+                    .filter_map(|s| {
+                        s.command
+                            .as_ref()
+                            .map(|cmd| format!("Start {} · {}", s.name, cmd))
+                    }),
+            );
+            lines
+        }
+    })
+}
+
+fn execute_stack(
+    stack: &holdmap_core::stack::Stack,
+    action: &str,
+) -> Result<Vec<String>, ToolError> {
+    let mut lines = Vec::new();
+    if action == "stop" || action == "restart" {
+        let engine = engine()?;
+        for service in stack
+            .stop_order(&[])
+            .map_err(|e| ToolError::Failed(e.to_string()))?
+        {
+            let Some(port) = service.port else { continue };
+            if stack.protect.contains(&port) {
+                lines.push(format!(
+                    "{} on :{port} is protected; left running",
+                    service.name
+                ));
+                continue;
+            }
+            let plan = engine.plan(&Target::Port(port), &StopOptions::default());
+            if plan.is_blocked() {
+                lines.push(format!("{} on :{port} was not stopped", service.name));
+                continue;
+            }
+            let report = holdmap_core::execute(&plan, &mut |_| {});
+            lines.push(if report.success {
+                format!("Stopped {} on :{port}", service.name)
+            } else {
+                format!("Couldn't stop {} on :{port}", service.name)
+            });
+        }
+    }
+    if action == "start" || action == "restart" {
+        for service in stack
+            .start_order(&[])
+            .map_err(|e| ToolError::Failed(e.to_string()))?
+        {
+            let Some(cmd) = service.command.as_deref() else {
+                lines.push(format!(
+                    "{} has no command; start it yourself",
+                    service.name
+                ));
+                continue;
+            };
+            if !service.cwd.is_dir() {
+                lines.push(format!("{}: working directory is missing", service.name));
+                continue;
+            }
+            let mut command = if cfg!(windows) {
+                let mut c = std::process::Command::new("cmd");
+                c.args(["/C", cmd]);
+                c
+            } else {
+                let mut c = std::process::Command::new("sh");
+                c.args(["-c", cmd]);
+                c
+            };
+            command
+                .current_dir(&service.cwd)
+                .envs(&service.env)
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+            if let Some(port) = service.port {
+                command.env("PORT", port.to_string());
+            }
+            match command.spawn() {
+                Ok(_) => lines.push(format!("Started {}", service.name)),
+                Err(_) => lines.push(format!("{}: couldn't start the command", service.name)),
+            }
+        }
+    }
+    Ok(lines)
 }
 
 fn skill_trust() -> holdmap_analyzers::trust::SkillTrust {

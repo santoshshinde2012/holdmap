@@ -31,7 +31,7 @@ export interface AttentionItem {
   id: string;
   /** Present when stopping is the usual fix; the app shows the stop plan before anything happens. */
   stop?: AttentionStop;
-  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "analyzer";
+  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "leftover" | "rising-ram" | "trust-changed" | "analyzer";
   severity: "high" | "medium";
   title: string;
   detail: string;
@@ -81,9 +81,24 @@ export function unownedDevServers(entries: PortEntry[] | null, report: AgentsRep
   return (entries ?? []).filter((e) => e.is_dev && !owned.has(e.id));
 }
 
+const ORPHAN_SECS = 4 * 3600;
+const LONG_RUNNING_SECS = 12 * 3600;
+const RISING_RAM_SAMPLES = 3;
+const RISING_RAM_SPAN_MS = 15 * 60 * 1000;
+
+function humanDuration(secs: number): string {
+  const d = Math.floor(secs / 86400), h = Math.floor((secs % 86400) / 3600), m = Math.floor((secs % 3600) / 60), s = secs % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m ${s}s`;
+  return `${s}s`;
+}
+
+export interface TrustChange { id: string; name: string; kind: "skill" | "mcp"; agentId?: string | null }
+
 /** Ports that agents own are reported once, on the agent; the rest are listed per port.
  *  Open medium-or-worse findings from approved analyzers add one item per agent. */
-export function attention(entries: PortEntry[] | null, report: AgentsReport | null, insights: Insights | null = null): AttentionItem[] {
+export function attention(entries: PortEntry[] | null, report: AgentsReport | null, insights: Insights | null = null, nowSecs = report?.taken_at_ms ? Math.floor(report.taken_at_ms / 1000) : Math.floor(Date.now() / 1000), changed: TrustChange[] = []): AttentionItem[] {
   const items = (report?.agents ?? []).flatMap(agentItems);
   for (const need of insightNeeds(insights, report)) {
     items.push({ id: need.id, rule: "analyzer", severity: need.severity, title: need.title, detail: need.detail, target: { view: "agents", agentId: need.agentId } });
@@ -91,6 +106,32 @@ export function attention(entries: PortEntry[] | null, report: AgentsReport | nu
   for (const e of unownedDevServers(entries, report)) {
     if (e.exposure !== "all_interfaces") continue;
     items.push({ id: `exposed-port:${e.id}`, rule: "exposed-port", severity: "medium", stop: { kind: "entry", entryId: e.id }, title: `${e.label} on :${e.port} is open to the network`, detail: "Dev servers usually only need localhost.", target: { view: "list", entryId: e.id } });
+  }
+  const owned = new Set((report?.agents ?? []).flatMap((a) => a.ports.map((p) => p.entry_id)));
+  for (const e of entries ?? []) {
+    if (!e.is_dev) continue;
+    const start = e.process?.start_time ?? 0;
+    if (!start || nowSecs < start) continue;
+    const age = nowSecs - start;
+    const orphan = !owned.has(e.id);
+    if (orphan && age >= ORPHAN_SECS) {
+      items.push({ id: `leftover:${e.id}`, rule: "leftover", severity: age >= LONG_RUNNING_SECS ? "high" : "medium", stop: { kind: "entry", entryId: e.id }, title: `${e.label} on :${e.port} is still running after its agent exited`, detail: `Up for ${humanDuration(age)}. Review a stop if you no longer need it.`, target: { view: "list", entryId: e.id } });
+    } else if (age >= LONG_RUNNING_SECS) {
+      items.push({ id: `leftover:${e.id}`, rule: "leftover", severity: "medium", stop: { kind: "entry", entryId: e.id }, title: `${e.label} on :${e.port} has been running a long time`, detail: `Up for ${humanDuration(age)}. Review a stop if this server was left behind.`, target: { view: "list", entryId: e.id } });
+    }
+  }
+  for (const row of report?.memory ?? []) {
+    if (row.trend.direction !== "rising" || row.trend.samples.length < RISING_RAM_SAMPLES) continue;
+    const first = row.trend.samples[0], last = row.trend.samples[row.trend.samples.length - 1];
+    if (!first || !last || last.at_ms - first.at_ms < RISING_RAM_SPAN_MS) continue;
+    const agent = report?.agents.find((a) => a.id === row.agent_id);
+    if (!agent) continue;
+    items.push({ id: `rising-ram:${agent.id}`, rule: "rising-ram", severity: "medium", title: `${agent.name} RAM is rising`, detail: row.trend.rule, target: { view: "agents", agentId: agent.id } });
+  }
+  for (const change of changed) {
+    const kind = change.kind === "skill" ? "skill" : "MCP config";
+    const agentId = change.agentId ?? report?.agents[0]?.id;
+    items.push({ id: `trust-changed:${change.id}`, rule: "trust-changed", severity: "medium", title: `${change.name} ${kind} changed since you trusted it`, detail: "Review the change before trusting the new version.", target: agentId ? { view: "agents", agentId } : { view: "list", entryId: change.id } });
   }
   // Code-unit order, the same as the Rust rules (holdmap-core attention), so both lists match.
   return items.sort((a, b) => (a.severity === b.severity ? (a.title < b.title ? -1 : a.title > b.title ? 1 : 0) : a.severity === "high" ? -1 : 1));

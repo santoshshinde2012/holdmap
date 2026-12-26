@@ -497,7 +497,7 @@ fn panel_data(app: &AppHandle) -> model::PanelData {
         config.notify,
         Platform::CURRENT,
     );
-    match app.try_state::<TrayWidget>() {
+    let mut data = match app.try_state::<TrayWidget>() {
         Some(widget) => {
             let w = widget
                 .widget
@@ -506,7 +506,26 @@ fn panel_data(app: &AppHandle) -> model::PanelData {
             model::panel_data(w.readings.as_ref(), &w.trends, state, settings)
         }
         None => model::panel_data(None, &Trends::default(), state, settings),
-    }
+    };
+    data.stacks = crate::stacks::list_stacks(&app.state::<AppState>())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|stack| {
+            let running = stack
+                .services
+                .iter()
+                .filter(|s| s.state == "running")
+                .count();
+            model::PanelStack {
+                name: stack.name,
+                status: format!("{running}/{} running", stack.services.len()),
+                start: format!("stack:start:{}", stack.file),
+                stop: format!("stack:stop:{}", stack.file),
+                restart: format!("stack:restart:{}", stack.file),
+            }
+        })
+        .collect();
+    data
 }
 
 /// Persist quick settings before acknowledging them to the panel.
@@ -599,6 +618,10 @@ fn run(app: &AppHandle, action: Action) {
             show_main(app);
             let _ = app.emit("focus-port", port);
         }
+        Action::StopPort(port) => {
+            show_main(app);
+            let _ = app.emit("review-stop", port);
+        }
         Action::OpenAgent(agent) => {
             show_main(app);
             let _ = app.emit("open-agent", agent);
@@ -622,6 +645,13 @@ fn run(app: &AppHandle, action: Action) {
         Action::OpenSettings => {
             show_main(app);
             let _ = app.emit("open-settings", ());
+        }
+        Action::ReviewStack { file, action } => {
+            show_main(app);
+            let _ = app.emit(
+                "review-stack",
+                serde_json::json!({ "file": file, "action": action }),
+            );
         }
         // The theme is the window's own choice; it saves it and the panel follows.
         Action::SetTheme(theme) => {

@@ -17,11 +17,11 @@ Release-by-release changes are in [What's new](../whats-new/) and the
 
 **Home** shows agents, listening ports, dev servers, exposed listeners and running MCP servers
 as **Cards**. Each card lists that agent's projects, ports, MCP servers and skills. **Needs you**
-lists agents on all interfaces, root or elevated access, risky safety settings, unpinned MCP
+lists agents on all interfaces, leftover or long-running dev servers, rising RAM, changed skills or MCP configs, root or elevated access, risky safety settings, unpinned MCP
 servers and exposed dev servers. Click a port chip for **Details** or **Stop…**; every **Stop…**
 opens the stop plan first. Select an agent once to highlight it; open it to land on Agents.
 Counts read **…** until the first scan. The spatial picture of the same agents is the Agents map.
-Selecting an agent there shows that agent alone.
+Selecting an agent there shows that agent alone. Home also lists recent port, agent and skill-trust changes, and project stacks from `.holdmap.toml` with a reviewed Start, Stop or Restart.
 
 Every panel on Home folds away and comes back, and Home remembers how you left it: the summary
 (the chevron at the left of the header), the side column (the panel button at the right of the
@@ -74,7 +74,7 @@ monitor for your agents and dev servers, on macOS, Windows and Linux.
   macOS the **holdmap icon** item shows a dot in the same colours.
 - **Panel.** Click an item on macOS, or the icon on Windows (on Linux, choose **Show panel**
   from its menu), for a panel under it, opened at what you clicked: how many agents are
-  running (developer tools such as Docker Desktop are counted apart), their RAM and CPU in large type, and the counts for ports, the network, needs you and dev servers. Choosing a count scrolls to that reading. Below the counts: **Needs you** with its urgency, your dev servers with **Stop all…** in their header, then the agents using the most RAM. Each agent row has a bar for its share of that RAM, with its project and CPU beside it (long names shorten, hover for the full row). Developer tools are listed on their own and are not counted as agents. Further down, a chart of the agents' CPU over the last
+  running (developer tools such as Docker Desktop are counted apart), their RAM and CPU in large type, and the counts for ports, the network, needs you and dev servers. Choosing a count scrolls to that reading. Below the counts: **Needs you** with its urgency, your dev servers with **Stop all…** in their header, project stacks with reviewed Start, Stop and Restart, then the agents using the most RAM. Each agent row has a bar for its share of that RAM, with its project and CPU beside it (long names shorten, hover for the full row). Developer tools are listed on their own and are not counted as agents. Further down, a chart of the agents' CPU over the last
   60 scans, a **Needs you** history (one square per scan: green for all clear, amber for worth
   a look, red for look now), a ring of the ports in use (blue on
   this computer only, amber open to the network), and a **Port changes** chart (ports opened above

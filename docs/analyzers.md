@@ -213,6 +213,13 @@ The fingerprint covers file names and bytes in a fixed order, skips symlinks, an
 2,000 files or 64 MB (then it says **first files only**). CLI: `holdmap analyzers skills`,
 `holdmap analyzers trust ID --reason …`; MCP: `list_skill_trust` (no folder paths).
 
+Skill quality is a separate check. Opening a skill, the skill list, Security → Skills, `holdmap analyzers quality`, or MCP
+`list_skill_quality` says whether the file would load and whether it is good or best, including a skill on an agent that is not running. The metrics are what must load, what lets an agent choose the skill, and what makes the writing best. A metric that still needs a change names the edit. Skills in a repository are listed apart from skills on the account. The skill drawer also shows folder trust and analyzer findings beside that score. A loader
+rejects a name that does not match the folder and a header field of the wrong shape. A
+description holdmap hides, because it looks like a secret, a URL, or markup, can still load.
+The instruction text is counted and then dropped. It does not change the trust fingerprint or
+the risk score.
+
 ![Skill trust with a changed skill and what changed](screenshots/desktop-analyzers-trust-light.png)
 
 ### 11. Top risks

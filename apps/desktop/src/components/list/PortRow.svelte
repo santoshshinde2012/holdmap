@@ -29,6 +29,10 @@
     setsize,
     more = null,
     ontogglebundle = () => {},
+    fresh = false,
+    conflict = false,
+    picked = false,
+    onpick,
   }: {
     entry: PortEntry;
     pinned?: boolean;
@@ -48,12 +52,16 @@
     onstop: () => void;
     onopen: () => void;
     onpin?: () => void;
+    fresh?: boolean;
+    conflict?: boolean;
+    picked?: boolean;
+    onpick?: (additive: boolean) => void;
   } = $props();
 
   const status = $derived(rowStatus(entry, busy));
   const meta = $derived(rowMeta(entry));
   const fw = $derived(rowFramework(entry));
-  const badges = $derived(rowBadges(entry, links));
+  const badges = $derived(rowBadges(entry, links, { fresh, conflict }));
   const stoppable = $derived(!!(entry.process || entry.container) && !entry.protected);
   const mem = $derived(memLabel(entryMemory(entry)));
   const memTip = $derived(memoryHint(entry));
@@ -86,6 +94,7 @@
 <div
   class="row {density}"
   class:selected
+  class:picked
   class:busy
   class:dim={!entry.process && !entry.container}
   role="option"
@@ -96,7 +105,7 @@
   aria-label={named}
   bind:this={row}
   tabindex="-1"
-  onclick={onselect}
+  onclick={(e) => { if (onpick && (e.shiftKey || e.metaKey || e.ctrlKey)) { e.preventDefault(); onpick(true); } else onselect(); }}
   ondblclick={() => canOpen(entry) && onopen()}
   onkeydown={() => {}}
 >

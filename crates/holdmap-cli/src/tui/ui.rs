@@ -58,6 +58,8 @@ pub fn draw(f: &mut Frame, app: &mut App) {
     };
     if app.tab == Tab::Agents {
         super::agents_ui::draw(f, app, body);
+    } else if app.tab == Tab::Needs {
+        super::needs_ui::draw(f, app, body);
     } else if app.tab == Tab::Graph {
         super::graph_ui::draw_graph(f, app, list_area, detail_area);
     } else {
@@ -98,6 +100,7 @@ fn draw_header(f: &mut Frame, app: &App, area: Rect) {
         chip("Ports", app.tab == Tab::Ports),
         chip("Graph", app.tab == Tab::Graph),
         chip("Agents", app.tab == Tab::Agents),
+        chip("Needs", app.tab == Tab::Needs),
         Span::styled(" ⇥  ", theme::muted()),
     ];
     let mut stats: Vec<Span> = Vec::new();
@@ -630,6 +633,26 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
     }
     if app.tab == Tab::Agents {
         super::agents_ui::draw_footer(f, app, area);
+        return;
+    }
+    if app.tab == Tab::Needs {
+        f.render_widget(
+            Paragraph::new(Line::from(vec![
+                Span::styled(" ↑↓ ", theme::title()),
+                Span::raw("move  "),
+                Span::styled(" Enter ", theme::title()),
+                Span::raw("open  "),
+                Span::styled(" x ", theme::title()),
+                Span::raw("stop  "),
+                Span::styled(" Tab ", theme::title()),
+                Span::raw("ports  "),
+                Span::styled(" ? ", theme::title()),
+                Span::raw("help  "),
+                Span::styled(" q ", theme::title()),
+                Span::raw("quit"),
+            ])),
+            area,
+        );
         return;
     }
     let groups: &[&[(&str, &str)]] = if app.searching {

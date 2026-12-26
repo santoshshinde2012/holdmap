@@ -1,0 +1,9 @@
+# holdmap
+
+> See which agent, tool or app holds every port, what each agent is set up with, and stop only what you mean to.
+
+- [Guide](https://santoshshinde2012.github.io/holdmap/docs/)
+- [MCP for AI agents](https://santoshshinde2012.github.io/holdmap/docs/mcp/)
+- [Analyzers](https://santoshshinde2012.github.io/holdmap/docs/analyzers/)
+- [Install](https://santoshshinde2012.github.io/holdmap/#install)
+- [GitHub](https://github.com/santoshshinde2012/holdmap)

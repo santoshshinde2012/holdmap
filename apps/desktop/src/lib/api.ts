@@ -365,7 +365,7 @@ export async function clearActivity(): Promise<void> {
 }
 
 /** Returned only on the user's copy action. Includes an ephemeral recording credential. */
-export async function activitySetup(provider: "codex" | "claude"): Promise<string> {
+export async function activitySetup(provider: "codex" | "claude" | "gemini" | "copilot"): Promise<string> {
   if (isTauri) return call("activity_setup", { provider });
   if (liveReads()) return "# Live browser mode cannot start a local recorder.\n# Use the desktop app: Agents > Flow > Calls > Start recording.\n";
   return "# Browser demo: no local collector is running.\n# Install the desktop app and start recording under Agents > Flow > Calls.\n";
@@ -521,7 +521,7 @@ async function demoTrustStore(): Promise<DemoTrust> {
 
 export async function analyzers(): Promise<AnalyzerView[]> {
   if (isTauri) return call("analyzers_list");
-  if (liveReads()) return [];
+  if (liveReads()) return liveJson<AnalyzerView[]>("analyzers");
   return demoAnalyzers.list();
 }
 
@@ -743,8 +743,47 @@ export async function runChangedAnalyzers(): Promise<string[]> {
 
 export async function insights(): Promise<Insights> {
   if (isTauri) return call("insights");
-  if (liveReads()) return { results: [], open: { critical: 0, high: 0, medium: 0, low: 0, info: 0 } };
+  if (liveReads()) return liveJson<Insights>("insights");
   return demoAnalyzers.insights();
+}
+
+export interface StackServiceView { name: string; port: number | null; state: string }
+export interface StackView { name: string; root: string; file: string; trusted: boolean; trustReason?: string | null; services: StackServiceView[] }
+export interface StackPlan { name: string; action: string; lines: string[] }
+
+export async function stacks(): Promise<StackView[]> {
+  if (isTauri) return call("stacks");
+  return [];
+}
+
+export async function stackPlan(file: string, action: "start" | "stop" | "restart"): Promise<StackPlan> {
+  if (isTauri) return call("stack_plan", { file, action });
+  return { name: "demo", action, lines: ["Browser demo: stack actions are reviewed in the desktop app."] };
+}
+
+export async function stackRun(file: string, action: "start" | "stop" | "restart"): Promise<StackPlan> {
+  if (isTauri) return call("stack_run", { file, action });
+  return { name: "demo", action, lines: ["Browser demo: nothing is started or stopped."] };
+}
+
+export async function listChanges(limit = 40): Promise<import("./changes").ChangeEvent[]> {
+  if (isTauri) return call("list_changes", { limit });
+  return [];
+}
+
+export async function recordChange(event: import("./changes").ChangeEvent): Promise<void> {
+  if (!isTauri) return;
+  await call("record_change", {
+    event: {
+      at_ms: event.at,
+      kind: event.kind ?? "port",
+      text: event.text,
+      port: event.port ?? null,
+      name: event.name ?? null,
+      entry_id: event.entryId ?? null,
+      agent_id: event.agentId ?? null,
+    },
+  });
 }
 
 /** The "needs you" list. In the app the Rust rules decide (shared with `holdmap needs` and
@@ -782,12 +821,24 @@ export async function reviewFinding(fingerprint: string, state: FindingState, sn
 
 export async function skillTrust(): Promise<TrustReport> {
   if (isTauri) return call("skill_trust");
+  if (liveReads()) return liveJson<TrustReport>("skill_trust");
   return (await demoTrustStore()).report();
 }
 /** Fingerprint skill folders now (hashes, names and sizes; never contents). */
 export async function scanSkillTrust(): Promise<TrustReport> {
   if (isTauri) return call("skill_trust_scan");
+  if (liveReads()) throw new Error("Checking skill folders runs in the desktop app.");
   return (await demoTrustStore()).scan();
+}
+
+/** File scores for the current inventory. The browser demo has none until a skill header is previewed. */
+export async function skillQualities(): Promise<Array<import("./skill-quality").SkillQuality & { id: string }>> {
+  if (isTauri) return call("skill_qualities");
+  if (liveReads()) {
+    const body = await liveJson<{ skills?: Array<import("./skill-quality").SkillQuality & { id?: string | null }> }>("quality");
+    return (body.skills ?? []).flatMap((row) => (row.id ? [{ ...row, id: row.id }] : []));
+  }
+  return [];
 }
 export async function setSkillTrust(id: string, trusted: boolean, reason?: string): Promise<SkillTrustView> {
   const note = reason?.trim() ? reason.trim().slice(0, 200) : null;

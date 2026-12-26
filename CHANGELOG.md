@@ -6,7 +6,27 @@ by [release-please](https://github.com/googleapis/release-please) from
 [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); see
 [Releasing](CONTRIBUTING.md#releasing).
 
-## [Unreleased]
+## [0.15.0] - 2026-11-29
+
+### Added
+
+- A skill's Purpose tab, the skill list, Security → Skills, `holdmap analyzers quality` and MCP `list_skill_quality` say whether the file would load, and whether it is good or best. A skill on an agent that is not running is included. The metrics are grouped as what must load, what lets an agent choose the skill, and what makes the writing best, and each one that still needs a change says what to edit. Repository skills are listed apart from account skills. The skill drawer also shows folder trust and analyzer findings next to that score. A wrong-shaped `license`, `compatibility`, `metadata` or `allowed-tools` field will not load. A description holdmap hides can still load. The instruction text is counted and then dropped. Quality does not change skill trust or the risk score.
+- Needs you also lists leftover or long-running dev servers, rising agent RAM, and skills or MCP configs that changed since they were last trusted. The same list is on Home, the tray, `holdmap needs`, MCP `list_needs` and the terminal UI.
+- Home shows a short What changed timeline. Clicking a desktop notification focuses the window and opens the related port.
+- Project stacks from `.holdmap.toml` appear on Home and the tray with service status and a reviewed Start, Stop or Restart plan.
+- Inventory reads documented VS Code user and profile MCP files and plugin MCP files when those folders are present. A set `CODEX_HOME`, `CLAUDE_CONFIG_DIR`, `COPILOT_HOME` or `XDG_CONFIG_HOME` is named as partial coverage; the value is never shown.
+- `holdmap activity setup` and Flow setup include reviewable Gemini CLI and Copilot snippets beside Codex and Claude.
+
+### Fixed
+
+- Vite 8.4.6, serde_json 1.0.157, and the site's css-what, domutils and semver updates clear the current advisories.
+- svelte-check accessibility warnings, pinned uvx packages in the browser demo, `robots.txt` and `llms.txt`, a CLI test for the nothing-to-check note, and the unpinned-server names behind that note.
+- The MCP & skills catalog and analyzer Results table offer Show in folder next to Copy path. The tray names why CPU could not be read.
+- What changed keeps a short local history with times and a kind filter. Needs you can be grouped and snoozed. Home cards stay quieter until hover. Stacks that are not trusted show the file path and why.
+- The port list marks new and conflicting ports, can stop a multi-select through one reviewed plan, and can save a named view. The graph can focus on neighbours, collapse a cluster, and tint services by agent.
+- Agent rail cards show the RAM trend. MCP & skills shows trust beside quality, a coverage note, and a Needs changes list. Flow setup can be copied before recording starts.
+- Security findings support J/K/R triage. The tray can review a stop for one dev server and lists recent changes. ⌘K lists Needs you, stacks and changes. A notification opens its port only if focus follows soon after.
+- The TUI Needs tab opens an item with Enter and reviews a stop with x. `holdmap changes` and MCP `list_changes`, `list_stacks` and `plan_stack_action` share the same local answers.
 
 ## [0.14.0] - 2026-11-21
 

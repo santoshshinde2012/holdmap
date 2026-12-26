@@ -6,9 +6,11 @@ import { humanBytes } from "./format";
 export type Urgency = "high" | "medium";
 
 export interface PanelNeed { urgency: Urgency; title: string; action: string }
-export interface PanelDev { port: number; label: string; exposed: boolean; action: string }
-export interface PanelAgent { name: string; place: string | null; cpu: number | null; memory: number; action: string }
+export interface PanelDev { port: number; label: string; exposed: boolean; action: string; stop?: string }
+export interface PanelAgent { name: string; place: string | null; cpu: number | null; cpuUnknown?: string | null; memory: number; action: string }
+export interface PanelChange { at: number; text: string; action: string }
 export interface PanelToggle { name: string; on: boolean; action: string }
+export interface PanelStack { name: string; status: string; start: string; stop: string; restart: string }
 
 /** The quick settings (`PanelSettings`): each switch carries the action id that flips it. */
 export interface PanelSettings {
@@ -33,6 +35,8 @@ export interface PanelData {
   agents: number | null;
   /** The agents' CPU together (percent of one core), once measured between two scans. */
   cpu: number | null;
+  /** Why CPU is unknown, when the system refused a reading. */
+  cpuUnknown?: string | null;
   /** The AI agents' RAM together, as the Agents view counts it. */
   memory: number | null;
   /** The agents' CPU per scan, oldest first. */
@@ -49,6 +53,9 @@ export interface PanelData {
   tools: PanelAgent[];
   /** Listeners opened and closed per scan, oldest first: [opened, closed]. */
   churn: [number, number][];
+  /** Project stacks from `.holdmap.toml`. */
+  stacks?: PanelStack[];
+  changes?: PanelChange[];
   /** The section to bring into view (the menu-bar item clicked), changing `focusSeq` per click. */
   focus: string | null;
   focusSeq: number;
@@ -149,8 +156,8 @@ export function cpuText(cpu: number): string {
 }
 
 /** The headline number and its unit, split so the unit can be set smaller. */
-export function cpuParts(cpu: number | null): { value: string; unit: string } {
-  if (cpu === null) return { value: "…", unit: "" };
+export function cpuParts(cpu: number | null, unknown?: string | null): { value: string; unit: string } {
+  if (cpu === null) return { value: unknown?.trim() ? unknown : "…", unit: "" };
   const text = cpuText(cpu);
   return { value: text.slice(0, -1), unit: "%" };
 }
@@ -216,6 +223,7 @@ export function demoPanel(): PanelData {
     exposed: 4,
     agents: 4,
     cpu: 7.4,
+    cpuUnknown: null,
     memory: 1_771_464_294,
     cpuHistory: Array.from({ length: 48 }, (_, i) => Number(wave(i).toFixed(1))),
     attentionHistory: Array.from({ length: 48 }, (_, i) => (i > 30 && i < 36 ? 1 : i === 41 ? 2 : i > 41 ? 1 : 0)),
@@ -237,6 +245,7 @@ export function demoPanel(): PanelData {
     ],
     moreAgents: 0,
     tools: [{ name: "Docker Desktop", place: null, cpu: 1.4, memory: 575_668_224, action: "agent:agent:3301" }],
+    stacks: [{ name: "shop", status: "2/3 running", start: "stack:start:/Users/dev/code/shop/.holdmap.toml", stop: "stack:stop:/Users/dev/code/shop/.holdmap.toml", restart: "stack:restart:/Users/dev/code/shop/.holdmap.toml" }],
     churn: Array.from({ length: 48 }, (_, i): [number, number] => [i % 11 === 3 ? 2 : i % 7 === 0 ? 1 : 0, i % 13 === 6 ? 1 : i % 17 === 9 ? 2 : 0]),
     focus: null,
     focusSeq: 0,

@@ -4,7 +4,7 @@
      HOLDMAP_BLESS=1 cargo test -p holdmap cli_reference -->
 
 This page is the `--help` output of every command and nested subcommand in the current
-source (package version 0.14.0). `cargo test` checks it against the code. Released downloads
+source (package version 0.15.0). `cargo test` checks it against the code. Released downloads
 may predate commands or options shown here; see the [README](../README.md) for release availability.
 
 Global options (accepted by every command): `--color <auto|always|never>` (env `HOLDMAP_COLOR`; `NO_COLOR` and `CLICOLOR_FORCE` are honoured too) and `--no-docker`.
@@ -52,6 +52,7 @@ Global options (accepted by every command): `--color <auto|always|never>` (env `
 | [`holdmap analyzers skills`](#holdmap-analyzers-skills) | Fingerprint every skill folder (hashes, names and sizes; never contents) and show which changed or appeared since you trusted them |
 | [`holdmap analyzers trust`](#holdmap-analyzers-trust) | Trust the version of a skill the last `skills` scan saw |
 | [`holdmap analyzers untrust`](#holdmap-analyzers-untrust) | Forget that you trusted a skill |
+| [`holdmap analyzers quality`](#holdmap-analyzers-quality) | Score skill files: whether each would load, and whether it is good or best. Instruction text is counted and then dropped |
 | [`holdmap analyzers risks`](#holdmap-analyzers-risks) | Banded risk per agent and per skill folder, riskiest first, with what contributes |
 | [`holdmap analyzers schedule`](#holdmap-analyzers-schedule) | Scheduled scans: whether they're on, what they would run and when |
 | [`holdmap insights`](#holdmap-insights) | Findings from approved analyzers, as text, JSON or SARIF |
@@ -59,6 +60,7 @@ Global options (accepted by every command): `--color <auto|always|never>` (env `
 | [`holdmap insights snooze`](#holdmap-insights-snooze) | Hide a finding for some days (1 to 90), or until a date |
 | [`holdmap insights reopen`](#holdmap-insights-reopen) | Show a reviewed or snoozed finding again |
 | [`holdmap needs`](#holdmap-needs) | What needs you: exposed agents, wide access, risky settings, unpinned MCP servers |
+| [`holdmap changes`](#holdmap-changes) | Recent local changes: names, ports and times only |
 | [`holdmap watch`](#holdmap-watch) | Stream port events: new listeners, closed listeners, conflicts |
 | [`holdmap pin`](#holdmap-pin) | Pin a port (favourite): shown first and watched even when free |
 | [`holdmap unpin`](#holdmap-unpin) | Remove a pin |
@@ -106,6 +108,7 @@ Commands:
   analyzers    Opt-in analyzers (SkillSpector, OSV lookup): see what one gets, approve, run, revoke
   insights     Findings from approved analyzers, as text, JSON or SARIF
   needs        What needs you: exposed agents, wide access, risky settings, unpinned MCP servers
+  changes      Recent local changes: names, ports and times only
   watch        Stream port events: new listeners, closed listeners, conflicts
   pin          Pin a port (favourite): shown first and watched even when free
   unpin        Remove a pin
@@ -466,7 +469,7 @@ Print a reviewable exporter example; never edit agent configuration automaticall
 Usage: holdmap activity setup [OPTIONS] --provider <PROVIDER>
 
 Options:
-      --provider <PROVIDER>  [possible values: codex, claude]
+      --provider <PROVIDER>  [possible values: codex, claude, gemini, copilot]
       --windows              Generate PowerShell environment assignments instead of shell exports
       --color <COLOR>        When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible
                              values: auto, always, never]
@@ -521,6 +524,8 @@ Commands:
             changed or appeared since you trusted them
   trust     Trust the version of a skill the last `skills` scan saw
   untrust   Forget that you trusted a skill
+  quality   Score skill files: whether each would load, and whether it is good or best. Instruction
+            text is counted and then dropped
   risks     Banded risk per agent and per skill folder, riskiest first, with what contributes
   schedule  Scheduled scans: whether they're on, what they would run and when
   help      Print this message or the help of the given subcommand(s)
@@ -1015,6 +1020,27 @@ Options:
   -h, --help           Print help
 ```
 
+## holdmap analyzers quality
+
+```text
+Score skill files: whether each would load, and whether it is good or best. Instruction text is
+counted and then dropped
+
+Usage: holdmap analyzers quality [OPTIONS] [PATH]
+
+Arguments:
+  [PATH]  One SKILL.md. Without it, score every skill the inventory found
+
+Options:
+      --format <FORMAT>  Output format (--json is the same as --format json) [default: text]
+                         [possible values: text, json, csv, markdown]
+      --json             Machine-readable JSON output
+      --color <COLOR>    When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
+                         auto, always, never]
+      --no-docker        Don't query Docker/Podman/OrbStack/Colima
+  -h, --help             Print help
+```
+
 ## holdmap analyzers risks
 
 ```text
@@ -1153,6 +1179,22 @@ Usage: holdmap needs [OPTIONS]
 Options:
       --json           Machine-readable JSON output
       --fail           Exit with status 1 when any item is listed
+      --color <COLOR>  When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
+                       auto, always, never]
+      --no-docker      Don't query Docker/Podman/OrbStack/Colima
+  -h, --help           Print help
+```
+
+## holdmap changes
+
+```text
+Recent local changes: names, ports and times only
+
+Usage: holdmap changes [OPTIONS]
+
+Options:
+      --json           Machine-readable JSON output
+      --limit <LIMIT>  How many newest events to show [default: 20]
       --color <COLOR>  When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
                        auto, always, never]
       --no-docker      Don't query Docker/Podman/OrbStack/Colima

@@ -32,7 +32,8 @@
       <dl><dt>Type</dt><dd>{s.kind === "skill" ? "Skill activation" : s.kind}</dd><dt>Status</dt><dd>{activityStatus(s)}</dd><dt>Provider</dt><dd>{PROVIDER_LABEL[s.provider]}</dd><dt>Source</dt><dd>{SOURCE_LABEL[s.source]}</dd><dt>Duration</dt><dd>{duration(s)}</dd>
         <dt>Serialized input</dt><dd>{payloadSize(s.input_bytes)}</dd><dt>Serialized output</dt><dd>{payloadSize(s.output_bytes)}</dd>
         {#if s.pid != null}<dt>Reported PID</dt><dd>{s.pid} · unverified</dd>{/if}
-        {#if s.mcp_server}<dt>MCP server</dt><dd>{s.mcp_server} · reported alias</dd>{/if}
+        {#if s.mcp_server}<dt>MCP server</dt><dd>{s.mcp_server} · reported alias. Found in config isn't the same as loaded or used.</dd>{/if}
+        {#if s.kind === "skill"}<dt>Skill</dt><dd>{s.name} · reported. No record doesn't mean unused.</dd>{/if}
       </dl>
       </FoldSection>
       {#if s.kind === "tool" || s.kind === "model"}

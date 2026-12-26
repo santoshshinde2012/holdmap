@@ -24,6 +24,14 @@ export interface SkillTrustView {
 export interface TrustReport { skills: SkillTrustView[]; changed: number; untrusted: number; scanned_ms?: number | null }
 
 export const TRUST_LABEL: Record<TrustState, string> = { changed: "Changed since trusted", new: "Not trusted yet", unreadable: "Couldn't read", trusted: "Trusted" };
+
+/** Trust for one skill. The same folder counts when a stored check named another agent. */
+export function trustStanding(report: TrustReport | null, busy: boolean, subjectId: string, folder?: string | null): string {
+  if (!report) return busy ? "Checking…" : "Not checked yet";
+  const row = report.skills.find((item) => item.subject.id === subjectId || (!!folder && item.subject.dir === folder));
+  if (row) return TRUST_LABEL[row.state];
+  return report.skills.length ? "Not in the last check" : "Not checked yet";
+}
 export const alerts = (s: TrustState) => s === "changed" || s === "new";
 
 export function bytes(n: number | null | undefined): string {

@@ -18,6 +18,7 @@ mod analyzers;
 mod capture_bridge;
 mod capture_file;
 mod capture_lease;
+mod changes;
 mod commands;
 mod confirmation;
 mod error_log;
@@ -30,6 +31,7 @@ mod screen_recording;
 mod screen_snapshot;
 mod shortcuts;
 mod snapshot_image;
+mod stacks;
 mod state;
 mod stop_batch;
 mod tray;
@@ -39,7 +41,7 @@ mod window_lifecycle;
 
 use state::AppState;
 use std::sync::atomic::Ordering;
-use tauri::{Manager, WindowEvent};
+use tauri::{Emitter, Manager, WindowEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -87,6 +89,8 @@ pub fn run() {
             commands::scan,
             commands::topology,
             commands::agents,
+            commands::skill_quality,
+            commands::skill_qualities,
             commands::agent_flow,
             activity::activity_status,
             activity::activity_snapshot,
@@ -123,6 +127,11 @@ pub fn run() {
             analyzers::analyzers_run_changed,
             analyzers::insights,
             needs::needs,
+            changes::list_changes,
+            changes::record_change,
+            stacks::stacks,
+            stacks::stack_plan,
+            stacks::stack_run,
             analyzers::review_finding,
             analyzer_trust::skill_trust,
             analyzer_trust::skill_trust_scan,
@@ -232,6 +241,24 @@ pub fn run() {
                 screen_snapshot::cleanup_lifecycle(window.app_handle());
             }
             // With a tray, closing the window keeps holdmap running in the menu bar.
+            if window.label() == "main" && matches!(event, WindowEvent::Focused(true)) {
+                if let Ok(mut last) = window
+                    .app_handle()
+                    .state::<AppState>()
+                    .last_notification
+                    .lock()
+                {
+                    if let Some((entry_id, at)) = last.take() {
+                        if at.elapsed() <= std::time::Duration::from_secs(8) {
+                            let _ = window_lifecycle::show_main(window.app_handle());
+                            let _ = window.emit(
+                                "notification-open",
+                                serde_json::json!({ "entryId": entry_id }),
+                            );
+                        }
+                    }
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 let tray_available = window
                     .app_handle()

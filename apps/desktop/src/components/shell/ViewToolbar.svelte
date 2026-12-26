@@ -32,6 +32,7 @@
     projectCaption,
     onsocketschange,
     onclearfilters,
+    onsaveview,
   }: {
     view: View;
     agentSection: AgentSection;
@@ -55,6 +56,7 @@
     /** Listening ↔ all sockets needs a fresh scan. */
     onsocketschange: () => void;
     onclearfilters: () => void;
+    onsaveview?: () => void;
   } = $props();
 
   const dock = $derived(narrow ? "compact" : "md");
@@ -103,6 +105,7 @@
       <FilterChip label="Mine" icon="lock" count={stats.mine} bind:pressed={filters.mine} title="Only my processes" kbd={singleKeys ? "M" : undefined} />
       <FilterChip label="Exposed" icon="globe" count={stats.exposed} tone={stats.exposed > 0 ? "warn" : "accent"} bind:pressed={filters.exposed} title="Reachable from the network" kbd={singleKeys ? "E" : undefined} />
       {#if filtersActive}<Button size="sm" variant="ghost" icon="x" onclick={onclearfilters}>Clear</Button>{/if}
+      {#if onsaveview}<Button size="sm" variant="ghost" onclick={onsaveview}>Save view</Button>{/if}
       <div class="spacer"></div>
       {#if !narrow}<IconButton icon="panel" size="sm" pressed={sideOpen} label={sideOpen ? "Hide details pane" : "Show details pane"} kbd={singleKeys ? "B" : undefined} onclick={() => (sideOpen = !sideOpen)} />{/if}
       <Select size="sm" prefix="Sort" label="Sort by" labelHidden bind:value={sort} width="168px" options={[{ value: "group", label: "Grouped", description: "By kind: dev, containers, databases…" }, { value: "cluster", label: "Cluster", description: "Compose project, workspace, supervisor" }, { value: "port", label: "Port", description: "Lowest port number first" }, { value: "newest", label: "Newest", description: "Most recently seen first" }, { value: "memory", label: "RAM", description: "Most RAM first" }]} />
