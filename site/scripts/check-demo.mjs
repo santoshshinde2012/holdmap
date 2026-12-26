@@ -114,7 +114,7 @@ try {
     await plan.waitFor({ timeout: 5000 });
     await page.keyboard.press("Escape");
     await plan.waitFor({ state: "detached" });
-    await frame.getByRole("button", { name: "Review stop plan: Cursor", exact: true }).click();
+    await frame.getByRole("button", { name: "Stop… Review stop plan: Cursor", exact: true }).click();
     await frame.getByRole("alertdialog", { name: /^Stop Cursor/ }).waitFor();
     await page.keyboard.press("Escape");
     await plan.waitFor({ state: "detached" });
