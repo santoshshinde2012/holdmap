@@ -124,7 +124,7 @@
 
   <footer>
     <button type="button" class="btn" onclick={() => onopen(agent.id)} aria-label="Open {agent.name}">Open<Icon name="chevron" size={12} /></button>
-    {#if model.stoppable && onstop}<button type="button" class="btn ghost" onclick={() => onstop(agent.id)} aria-label="Review stop plan: {agent.name}"><Icon name="stop" size={11} />Stop…</button>{/if}
+    {#if model.stoppable && onstop}<button type="button" class="btn ghost" onclick={() => onstop(agent.id)} aria-label="Stop… Review stop plan: {agent.name}"><Icon name="stop" size={11} />Stop…</button>{/if}
   </footer>
 </article>
 

@@ -332,7 +332,7 @@
   <details class="limits" {open}>
     <summary><Icon name="info" size={12} />What this can and can't see</summary>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scrollable region must be keyboard-reachable) -->
-    <div role="region" tabindex="0" aria-label="What this can and can't see"><ul>{#each items as l}<li>{l}</li>{/each}</ul></div>
+    <div class="limits-scroll" role="region" tabindex="0" aria-label="What this can and can't see"><ul>{#each items as l}<li>{l}</li>{/each}</ul></div>
   </details>
 {/snippet}
 
@@ -580,7 +580,9 @@
   .cards { flex: 1; min-height: 0; overflow: auto; padding: 4px 16px 16px; display: grid; grid-auto-rows: max-content; align-content: start; gap: 10px; }
   .limits { border-top: 1px solid var(--border); padding: 8px 14px 10px; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--muted); }
   .limits summary { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; cursor: pointer; color: var(--text-2); }
-  .limits ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 3px; max-height: 160px; overflow: auto; }
+  .limits-scroll { max-height: 160px; overflow: auto; }
+  .limits-scroll:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  .limits ul { margin: 6px 0 0; padding-left: 16px; display: grid; gap: 3px; }
   .map { position: relative; min-width: 0; min-height: 0; }
   .chrome-host { position: absolute; top: 16px; left: 16px; z-index: 5; pointer-events: none; }
   .chrome-host .bar, .chrome-host .stats, .chrome-host .legend { pointer-events: auto; }

@@ -40,7 +40,7 @@
   {#each files as f (f.filename)}
     <Button size="sm" variant="ghost" icon="download" {disabled} onclick={() => save(f)}>{f.label}</Button>
   {/each}
-  <span class="note" class:err={note?.error} role="status" aria-live="polite">{note?.text ?? ""}</span>
+  {#if note}<span class="note" class:err={note.error} role="status" aria-live="polite">{note.text}</span>{/if}
 </div>
 
 <style>
