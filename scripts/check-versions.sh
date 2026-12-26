@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every version that release-please bumps must agree; CI fails if one is edited by hand.
+# Every shipped version must agree; CI fails if one is edited by hand.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
@@ -18,7 +18,6 @@ versions = {
     "apps/desktop/package-lock.json packages['']": pkg_lock["packages"][""]["version"],
     "apps/desktop/src-tauri/tauri.conf.json": json.load(open("apps/desktop/src-tauri/tauri.conf.json"))["version"],
     "version.txt": open("version.txt").read().strip(),
-    ".release-please-manifest.json": json.load(open(".release-please-manifest.json"))["."],
 }
 readme = open("README.md").read()
 start, end = "<!-- x-release-please-start-version -->", "<!-- x-release-please-end -->"

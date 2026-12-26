@@ -1,28 +1,20 @@
 # Static security analysis for Rust, TypeScript, Swift, Python tooling and GitHub Actions.
+# Runs on main and manual dispatch. Pull requests already run clippy, cargo-deny, npm audit
+# and actionlint; repeating CodeQL on every PR duplicated that signal and runner time.
 # Rust supports build-mode none, including the shared core, CLI, MCP and native adapter.
 name: CodeQL
 
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-    # Docs-only pull requests still run CI (it checks the CLI reference and Markdown links).
-    # CodeQL has nothing new to compile in those diffs. A skipped workflow leaves its checks
-    # pending, which matters only if branch protection starts requiring these check names.
-    paths-ignore:
-      - "*.md"
-      - "**/*.md"
-      - "docs/**"
-  schedule:
-    - cron: "17 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: codeql-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 jobs:
   analyze:
@@ -51,9 +43,6 @@ jobs:
 
   analyze-swift:
     name: analyze (swift)
-    # The adapter is one Swift file. Main pushes and the Monday schedule still compile it.
-    # Pull requests keep the Linux language jobs above. A skipped job stays in the check list.
-    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     timeout-minutes: 25
     permissions:

@@ -62,7 +62,7 @@ hostile-text JSON-LD regression. It reuses the desktop's locked DOM-parser depen
 The existing Pages workflow runs `npm test` on pull requests; publishing follows its deployment
 policy. Building a pull request does not publish it. Only `main` pushes and authorized
 `main`-context workflow dispatches can deploy; the release dispatch separately validates
-its published `source_tag`. Updating a release PR leaves the public site in place until merge.
+its published `source_tag`. Merging website changes to `main` publishes them; a pull request does not.
 
 ## Release information
 

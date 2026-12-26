@@ -163,7 +163,7 @@ See [docs/architecture.md](docs/architecture.md) for details.
 
 ## Install
 
-<!-- release-please updates this source-version marker; download links follow published releases. -->
+<!-- source-version marker checked by scripts/check-versions.sh; download links follow published releases. -->
 <!-- x-release-please-start-version -->
 Source version: **0.15.0**.
 <!-- x-release-please-end -->
