@@ -46,6 +46,12 @@
   const exposed = $derived(model.ports.filter((p) => p.warn).length);
   const found = $derived(findings && total(findings) ? findings : null);
   const label = $derived(`${agent.name}${twin && place ? ` (${place})` : ""}, ${ACCESS_LABEL[head.level]}${needs.length ? `, ${needs.length} need you` : ""}`);
+  const chips = $derived([
+    ...model.ports.map((p) => ({ kind: "port" as const, p })),
+    ...(model.mcp?.servers ?? []).map((s) => ({ kind: "mcp" as const, s })),
+    ...model.projects.map((p) => ({ kind: "proj" as const, p })),
+  ]);
+  const shownChips = $derived(chips.slice(0, 6));
   function headKey(e: KeyboardEvent) { if (e.key === "Enter" && selected) { e.preventDefault(); onopen(agent.id); } }
 </script>
 
@@ -67,7 +73,7 @@
   </header>
 
   <div class="mid">
-    <svg viewBox="-70 -64 140 128" class="fp" aria-hidden="true">
+    <svg viewBox="-70 -64 140 128" class="fp" class:quiet={!selected && active !== agent.id} aria-hidden="true">
       <circle r="44" class="ring" />
       <circle r="26" class="ring inner" />
       {#each mini as m (m.node.id)}<path d="M0,0 Q{m.x * 0.5 + m.y * 0.12},{m.y * 0.5 - m.x * 0.12} {m.x},{m.y}" class="edge" class:live={m.node.live} class:warn={m.node.warn} />{/each}
@@ -101,14 +107,19 @@
   </div>
 
   <ul class="chips" aria-label="{agent.name} footprint">
-    {#each model.ports as p (p.entryId)}
-      <li><button type="button" class="chip port" class:warn={p.warn} aria-haspopup="menu" onclick={(e) => onport(p.entryId, e.currentTarget)} aria-label="Port {p.port} {p.label}{p.warn ? ', open to the network' : ''}"><i></i><span class="mono-t">:{p.port}</span>{" "}{p.label}</button></li>
+    {#each shownChips as chip, i (chip.kind + i)}
+      {#if chip.kind === "port"}
+        {@const p = chip.p}
+        <li><button type="button" class="chip port" class:warn={p.warn} aria-haspopup="menu" onclick={(e) => onport(p.entryId, e.currentTarget)} aria-label="Port {p.port} {p.label}{p.warn ? ', open to the network' : ''}"><i></i><span class="mono-t">:{p.port}</span>{" "}{p.label}</button></li>
+      {:else if chip.kind === "mcp"}
+        {@const s = chip.s}
+        <li><button type="button" class="chip mcp" class:on={s.running} class:warn={s.warn} onclick={() => onopen(agent.id)} title={s.names.length ? s.names.join(", ") : undefined}
+          aria-label="MCP {s.name}, {s.running ? 'running' : 'not running'}{s.warn ? ', unpinned' : ''}"><i></i>{s.name}</button></li>
+      {:else}
+        <li><span class="chip proj"><Icon name="folder" size={11} />{chip.p}</span></li>
+      {/if}
     {/each}
-    {#each model.mcp?.servers ?? [] as s (s.id)}
-      <li><button type="button" class="chip mcp" class:on={s.running} class:warn={s.warn} onclick={() => onopen(agent.id)} title={s.names.length ? s.names.join(", ") : undefined}
-        aria-label="MCP {s.name}, {s.running ? 'running' : 'not running'}{s.warn ? ', unpinned' : ''}"><i></i>{s.name}</button></li>
-    {/each}
-    {#each model.projects as p (p)}<li><span class="chip proj"><Icon name="folder" size={11} />{p}</span></li>{/each}
+    {#if chips.length > 6}<li><button type="button" class="chip more" onclick={() => onopen(agent.id)}>+{chips.length - 6} more</button></li>{/if}
   </ul>
 
   <footer>
@@ -147,6 +158,8 @@
   .badge.find.sev-high, .badge.find.sev-critical { background: var(--danger-soft); color: var(--danger); }
   .mid { display: grid; grid-template-columns: 128px minmax(0, 1fr); gap: var(--sp-4); align-items: center; padding: var(--sp-2) 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
   .fp { width: 128px; height: 117px; display: block; }
+  .fp.quiet { opacity: 0; }
+  .card:hover .fp.quiet, .card:focus-within .fp.quiet, .card.selected .fp, .card.active .fp { opacity: 1; }
   .ring { fill: none; stroke: var(--border); stroke-dasharray: 2 4; }
   .ring.inner { stroke-dasharray: none; opacity: 0.6; }
   .edge { fill: none; stroke: var(--border-strong); stroke-width: 1; stroke-dasharray: 2 2; }

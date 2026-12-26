@@ -7,6 +7,7 @@ mod agents;
 mod analyzers;
 mod analyzers_mcp;
 mod analyzers_trust;
+mod changes;
 mod commands;
 mod graph;
 mod needs;
@@ -112,6 +113,8 @@ enum Command {
     Insights(analyzers::InsightsArgs),
     /// What needs you: exposed agents, wide access, risky settings, unpinned MCP servers.
     Needs(needs::NeedsArgs),
+    /// Recent local changes: names, ports and times only.
+    Changes(changes::ChangesArgs),
     /// Stream port events: new listeners, closed listeners, conflicts.
     Watch(watch::WatchArgs),
     /// Pin a port (favourite): shown first and watched even when free.
@@ -466,6 +469,7 @@ fn main() -> ExitCode {
         Some(Command::Analyzers(a)) => analyzers::run_analyzers(&a, docker),
         Some(Command::Insights(a)) => analyzers::run_insights(&a),
         Some(Command::Needs(a)) => needs::run(&a, docker),
+        Some(Command::Changes(a)) => changes::run(&a),
         Some(Command::Watch(a)) => watch::run(&a, docker),
         Some(Command::Pin(a)) => state::pin(&a, true),
         Some(Command::Unpin(a)) => state::pin(

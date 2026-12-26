@@ -116,9 +116,8 @@ test("MCP definitions keep same aliases at distinct sources and never infer a to
     await expect(details(app)).toContainText(/Connection & catalog/);
     await app.keyboard.press("Escape"); await expect(card).toBeFocused();
   }
-  await workspace(app).getByRole("radio", { name: /^Tools/ }).click();
-  await expect(workspace(app).getByRole("heading", { name: "Tool catalog not reported", exact: true })).toBeVisible();
-  await expect(workspace(app)).toContainText(/unknown, not zero/i);
+  await workspace(app).getByRole("button", { name: "Coverage" }).click();
+  await expect(workspace(app)).toContainText(/Catalogs aren't reported/);
   await expect(workspace(app)).not.toContainText("0 tools");
   expect(await app.evaluate(() => "__TAURI_INTERNALS__" in window)).toBe(false);
 });

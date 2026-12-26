@@ -220,6 +220,8 @@
     return [...new Set([id, ...graph.edges.filter((e) => e.from === id || e.to === id).flatMap((e) => [e.from, e.to])])];
   });
   const selectedInfo = $derived(report?.agents.find((a) => a.id === selectedAgent) ?? null);
+  let compareIds = $state<string[]>([]);
+  const compared = $derived((report?.agents ?? []).filter((a) => compareIds.includes(a.id)));
   const selectedInfoId = $derived(selectedInfo?.id ?? null);
   let detailsView = $state<{ focusHeading: () => void } | undefined>();
   let detailsOpener: HTMLElement | null = null;
@@ -396,6 +398,7 @@
         <div class="chips" role="group" aria-label="Choose an agent">
           {#each visibleAgents as a (a.id)}
             <button type="button" class="chip" aria-pressed={a.id === selectedAgent} onclick={() => pick(a.id)}><i style="background: {colorOf(a.id)}" aria-hidden="true"></i>{a.name}</button>
+            <button type="button" class="chip" aria-pressed={compareIds.includes(a.id)} onclick={() => { compareIds = compareIds.includes(a.id) ? compareIds.filter((id) => id !== a.id) : [...compareIds, a.id].slice(-2); }}>Compare</button>
           {/each}
           <button type="button" class="chip map-toggle" aria-pressed={mapOpen} onclick={() => { mapOpen = !mapOpen; if (mapOpen && selectedInfo) closeDetails(); }}><Icon name="graph" size={12} />Map</button>
         </div>
@@ -436,6 +439,20 @@
           </div>
         {/if}
       </header>
+      {#if compared.length === 2}
+        <section class="compare" aria-label="Compare two agents">
+          {#each compared as agent (agent.id)}
+            <article>
+              <h3>{agent.name}</h3>
+              <p>RAM {agent.memory_bytes ? humanBytes(agent.memory_bytes) : "unknown"}</p>
+              <p>CPU {agent.cpu_unknown ? "unknown" : `${agent.cpu_percent.toFixed(1)}%`}</p>
+              <p>Ports {agent.ports.length}</p>
+              <p>MCP {agent.capabilities?.mcp_servers.length ?? "unknown"}</p>
+              <p>Skills {agent.capabilities?.skills.length ?? "unknown"}</p>
+            </article>
+          {/each}
+        </section>
+      {/if}
       <div class="cards" id="agent-list">
         {#each visibleAgents as a (a.id)}
           <AgentCard agent={a} {report} color={colorOf(a.id)} maxMemory={fleet?.top?.bytes} selected={a.id === selectedAgent} onselect={() => pick(a.id)} onnavigate={(id) => pick(id)}

@@ -23,8 +23,8 @@ pub struct AppState {
     pub installing_update: Arc<AtomicBool>,
     /// Config, pins and stop history (`$HOLDMAP_HOME` or the platform config dir).
     pub store: Store,
-    /// Port entry from the latest desktop notification, opened when the window is focused.
-    pub last_notification: Mutex<Option<String>>,
+    /// Port entry from the latest desktop notification, opened only if focus follows soon after.
+    pub last_notification: Mutex<Option<(String, Instant)>>,
 }
 
 #[derive(Clone, Copy)]

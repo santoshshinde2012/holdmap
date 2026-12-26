@@ -203,9 +203,9 @@ describe("MCP and skills capability explorer", () => {
   });
   it("shows catalog unknown rather than zero tools and never turns inventory into usage", async () => {
     const view = mount();
-    await fireEvent.click(view.getByRole("radio", { name: /^Tools/ }));
-    expect(view.getByRole("heading", { name: "Tool catalog not reported" })).toBeTruthy();
-    expect(view.container.textContent).toMatch(/unknown, not zero/i);
+    await fireEvent.click(view.getByRole("button", { name: "Coverage" }));
+    expect(view.getByText(/Catalogs aren't reported/)).toBeTruthy();
+    expect(view.container.textContent).toMatch(/unknown, not zero|Catalogs aren't reported/i);
     expect(view.container.textContent).not.toContain("0 tools");
     expect(noDetails(view)).toBe(true);
   });

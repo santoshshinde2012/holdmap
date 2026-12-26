@@ -636,6 +636,48 @@ impl App {
         self.state.select(Some(next as usize));
     }
 
+    fn open_need(&mut self) {
+        let Some(item) = self.needs.get(self.needs_idx) else {
+            return;
+        };
+        match &item.target {
+            holdmap_core::attention::Target::List { entry_id } => {
+                self.tab = Tab::Ports;
+                if let Some(i) = self.rows.iter().position(|row| row.id == *entry_id) {
+                    self.state.select(Some(i));
+                }
+            }
+            holdmap_core::attention::Target::Agents { agent_id } => {
+                self.tab = Tab::Agents;
+                if let Some(i) = self
+                    .agents
+                    .as_ref()
+                    .and_then(|r| r.agents.iter().position(|a| a.id == *agent_id))
+                {
+                    self.agent_idx = i;
+                }
+            }
+        }
+    }
+
+    fn stop_need(&mut self) {
+        let Some(item) = self.needs.get(self.needs_idx) else {
+            return;
+        };
+        let Some(stop) = &item.stop else {
+            return;
+        };
+        match stop {
+            holdmap_core::attention::Stop::Entry { entry_id } => {
+                if let Some(i) = self.rows.iter().position(|row| row.id == *entry_id) {
+                    self.state.select(Some(i));
+                    self.request_stop(false);
+                }
+            }
+            holdmap_core::attention::Stop::Agent { .. } => self.request_stop_agent_ports(),
+        }
+    }
+
     fn request_stop(&mut self, force: bool) {
         if self.busy.is_some() {
             return;
@@ -1052,6 +1094,8 @@ impl App {
                 KeyCode::Char('q') => self.request_quit(),
                 KeyCode::Char('?') => self.modal = Modal::Help,
                 KeyCode::Char('r') | KeyCode::F(5) => self.start_scan_force(),
+                KeyCode::Enter => self.open_need(),
+                KeyCode::Char('x') => self.stop_need(),
                 _ => {}
             }
             return;

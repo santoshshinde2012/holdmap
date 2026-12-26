@@ -123,6 +123,9 @@ pub(super) fn canonical_name(name: &str) -> Option<&'static str> {
         "list_skill_trust" => Some("list_skill_trust"),
         "list_risks" => Some("list_risks"),
         "list_needs" => Some("list_needs"),
+        "list_changes" => Some("list_changes"),
+        "list_stacks" => Some("list_stacks"),
+        "plan_stack_action" => Some("plan_stack_action"),
         "stop_agent_ports" => Some("stop_agent_ports"),
         "plan_cluster_stop" => Some("plan_cluster_stop"),
         "stop_port" => Some("stop_port"),
@@ -183,7 +186,7 @@ mod tests {
             .iter()
             .map(|tool| tool["name"].as_str().unwrap())
             .collect();
-        assert_eq!(names.len(), 17);
+        assert_eq!(names.len(), 20);
         for name in names {
             assert_eq!(canonical_name(name), Some(name));
         }

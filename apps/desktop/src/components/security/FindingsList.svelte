@@ -10,8 +10,27 @@
   } = $props();
   let openId = $state<string | null>(null);
   let limits = $state<Record<string, number>>({});
+  const flat = $derived(groups.flatMap((g) => g.items));
+  function move(delta: number) {
+    if (!flat.length) return;
+    const i = Math.max(0, flat.findIndex((item) => item.finding.fingerprint === openId));
+    const next = flat[Math.min(flat.length - 1, Math.max(0, (openId ? i : -1) + delta))];
+    if (next) openId = next.finding.fingerprint;
+  }
+  function reviewOpen() {
+    const item = flat.find((row) => row.finding.fingerprint === openId) ?? flat.find((row) => row.finding.state === "open");
+    if (!item) return;
+    onreview(item.finding.fingerprint, "reviewed");
+    const i = flat.findIndex((row) => row.finding.fingerprint === item.finding.fingerprint);
+    openId = flat[i + 1]?.finding.fingerprint ?? item.finding.fingerprint;
+  }
 </script>
 
+<svelte:window onkeydown={(e) => {
+  if (e.key === "j" || e.key === "J") { e.preventDefault(); move(1); }
+  if (e.key === "k" || e.key === "K") { e.preventDefault(); move(-1); }
+  if (e.key === "r" || e.key === "R") { e.preventDefault(); reviewOpen(); }
+}} />
 <div class="sheet">
   <div class="cols" aria-hidden="true"><span></span><span>Severity</span><span>Finding</span><span>Skill</span><span>Agent</span><span>Path</span><span>Analyzer</span></div>
   {#each groups as g (g.key)}

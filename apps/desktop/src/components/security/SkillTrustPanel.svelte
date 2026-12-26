@@ -68,6 +68,7 @@
             <span class="pills">
               {#if quality}<span class="pill q-{quality.verdict}" title="Whether a loader would accept this file">{quality.label}</span>{/if}
               <span class="pill">{TRUST_LABEL[s.state]}</span>
+              <span class="pill">{s.subject.name} findings stay on the Findings tab</span>
             </span>
             <span class="meta">{names(s.subject.agents)}{#if s.changed_since_last_scan}{" "}· changed since last check{/if}</span>
             <span class="meta">{s.file_count} files · {bytes(s.total_bytes)}</span>

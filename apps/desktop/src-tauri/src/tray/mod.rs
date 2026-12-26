@@ -618,6 +618,10 @@ fn run(app: &AppHandle, action: Action) {
             show_main(app);
             let _ = app.emit("focus-port", port);
         }
+        Action::StopPort(port) => {
+            show_main(app);
+            let _ = app.emit("review-stop", port);
+        }
         Action::OpenAgent(agent) => {
             show_main(app);
             let _ = app.emit("open-agent", agent);

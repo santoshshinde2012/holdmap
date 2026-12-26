@@ -232,6 +232,7 @@
                 <span class="text">{dev.label}</span>
                 <span class="pill {dev.exposed ? 'medium' : 'gray'}">{dev.exposed ? "Network" : "Local"}</span>
               </button>
+              {#if dev.stop}<button type="button" class="sec-action" onclick={() => go(dev.stop!)}>Stop…</button>{/if}
             </li>
           {/each}
         </ul>
@@ -239,6 +240,17 @@
         <p class="quiet">Shows up after the next scan.</p>
       {/if}
     </section>
+
+    {#if data?.changes?.length}
+    <section class="sec" aria-labelledby="sec-changes" data-section="changes">
+      <div class="sec-head"><h2 id="sec-changes">Recent changes</h2></div>
+      <ul class="rows">
+        {#each data.changes as change (change.at + change.text)}
+          <li><button type="button" class="row" onclick={() => go(change.action)}><span class="text">{change.text}</span></button></li>
+        {/each}
+      </ul>
+    </section>
+    {/if}
 
     {#if data?.stacks?.length}
     <section class="sec" aria-labelledby="sec-stacks" data-section="stacks">
@@ -280,9 +292,9 @@
           </div>
           <ul class="rows">
             {#each data?.topAgents ?? [] as agent (agent.action)}
-              {@const usage = agent.cpu === null ? "…" : cpuText(agent.cpu)}
+              {@const usage = agent.cpu === null ? "unknown" : cpuText(agent.cpu)}
               <li>
-                <button type="button" class="trow" title={agentSummary(agent)} onclick={() => go(agent.action)}>
+                <button type="button" class="trow" title={agent.cpu === null ? (agent.cpuUnknown ?? "CPU unknown") : agentSummary(agent)} onclick={() => go(agent.action)}>
                   <span class="name">
                     <span class="who"><b>{agent.name}</b>{#if agent.place}{" "}<span class="place">· {agent.place}</span>{/if}</span>
                     <span class="meter" aria-hidden="true"><i style="width: {share(agent.memory)}%"></i></span>
@@ -300,7 +312,7 @@
             <p class="tools-label" id="dev-tools">Developer tools <span class="hint">not agents, not counted above</span></p>
             <ul class="rows" aria-labelledby="dev-tools">
               {#each tools as tool (tool.action)}
-                {@const usage = tool.cpu === null ? "…" : cpuText(tool.cpu)}
+                {@const usage = tool.cpu === null ? "unknown" : cpuText(tool.cpu)}
                 <li>
                   <button type="button" class="trow tool" title={`${agentSummary(tool)} (developer tool)`} onclick={() => go(tool.action)}>
                     <span class="name">

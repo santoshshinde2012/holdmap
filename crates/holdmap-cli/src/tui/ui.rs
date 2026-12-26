@@ -640,6 +640,10 @@ fn draw_footer(f: &mut Frame, app: &App, area: Rect) {
             Paragraph::new(Line::from(vec![
                 Span::styled(" ↑↓ ", theme::title()),
                 Span::raw("move  "),
+                Span::styled(" Enter ", theme::title()),
+                Span::raw("open  "),
+                Span::styled(" x ", theme::title()),
+                Span::raw("stop  "),
                 Span::styled(" Tab ", theme::title()),
                 Span::raw("ports  "),
                 Span::styled(" ? ", theme::title()),

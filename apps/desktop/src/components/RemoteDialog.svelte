@@ -10,7 +10,7 @@
   import { validateHost } from "../lib/validate";
   import { title } from "../lib/format";
 
-  let { recent = [], onscan, oncopy, onclose }: { recent?: string[]; onscan: (host: string) => Promise<Snapshot>; oncopy: (text: string, what: string) => void; onclose: () => void } = $props();
+  let { recent = [], localPorts = [], onscan, oncopy, onclose }: { recent?: string[]; localPorts?: number[]; onscan: (host: string) => Promise<Snapshot>; oncopy: (text: string, what: string) => void; onclose: () => void } = $props();
 
   let host = $state("");
   let touched = $state(false);
@@ -71,16 +71,18 @@
   {:else if result}
     <div class="out">
       <div class="rhead"><Icon name="server" size={14} /><b>{result.host}</b><span>{listening.length} listening · scanned in {result.snap.scan_ms} ms</span>
-        <span class="cli"><CopyValue value="holdmap ssh {result.host}" mono what="Command" {oncopy} /></span></div>
+        <span class="cli"><CopyValue value="holdmap ssh {result.host}" mono what="Command" {oncopy} /></span>
+        <Button size="xs" onclick={() => scan(result!.host)}>Refresh</Button></div>
       {#if listening.length}
         <div class="tbl" role="table" aria-label="Ports on {result.host}">
-          <div class="tr th" role="row"><span role="columnheader">Port</span><span role="columnheader">Process</span><span role="columnheader">User</span><span role="columnheader">Address</span></div>
+          <div class="tr th" role="row"><span role="columnheader">Port</span><span role="columnheader">Process</span><span role="columnheader">User</span><span role="columnheader">Address</span><span role="columnheader">Same port locally</span></div>
           {#each listening as e (e.id)}
             <div class="tr" role="row">
               <span role="cell" class="p">{e.port}<em>{e.protocol}</em></span>
               <span role="cell" class="n">{title(e)}{#if e.process}<em>PID {e.process.pid}</em>{/if}</span>
               <span role="cell" class="u">{e.user ?? "—"}</span>
               <span role="cell" class="a" class:exp={e.exposure === "all_interfaces"}>{e.addresses.join(", ")}</span>
+              <span role="cell">{localPorts.includes(e.port) ? "yes" : "no"}</span>
             </div>
           {/each}
         </div>

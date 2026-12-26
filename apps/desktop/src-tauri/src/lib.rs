@@ -18,6 +18,7 @@ mod analyzers;
 mod capture_bridge;
 mod capture_file;
 mod capture_lease;
+mod changes;
 mod commands;
 mod confirmation;
 mod error_log;
@@ -126,6 +127,8 @@ pub fn run() {
             analyzers::analyzers_run_changed,
             analyzers::insights,
             needs::needs,
+            changes::list_changes,
+            changes::record_change,
             stacks::stacks,
             stacks::stack_plan,
             stacks::stack_run,
@@ -245,12 +248,14 @@ pub fn run() {
                     .last_notification
                     .lock()
                 {
-                    if let Some(entry_id) = last.take() {
-                        let _ = window_lifecycle::show_main(window.app_handle());
-                        let _ = window.emit(
-                            "notification-open",
-                            serde_json::json!({ "entryId": entry_id }),
-                        );
+                    if let Some((entry_id, at)) = last.take() {
+                        if at.elapsed() <= std::time::Duration::from_secs(8) {
+                            let _ = window_lifecycle::show_main(window.app_handle());
+                            let _ = window.emit(
+                                "notification-open",
+                                serde_json::json!({ "entryId": entry_id }),
+                            );
+                        }
                     }
                 }
             }

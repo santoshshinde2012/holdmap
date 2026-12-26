@@ -589,6 +589,8 @@ export interface FlowNodeData extends Record<string, unknown> {
   shared?: boolean;
   /** Top→bottom layout: edges leave the bottom and enter the top. */
   vertical?: boolean;
+  /** Agent that started this service, when the overlay is on. */
+  agent?: string | null;
 }
 
 export interface FlowNode {
@@ -627,6 +629,9 @@ export interface FlowOptions {
   selectedId?: string | null;
   animate?: boolean;
   direction?: LayerDirection;
+  hideUnrelated?: boolean;
+  collapsed?: ReadonlySet<string>;
+  agentOf?: (node: GraphNode) => string | null;
 }
 
 /** Convert a laid-out graph to Svelte Flow nodes (cluster groups first, children relative to
@@ -659,6 +664,8 @@ export function toFlow(g: Graph, pos: Positions, opts: FlowOptions = {}): { node
     });
   }
   for (const n of g.nodes) {
+    if (opts.hideUnrelated && rel && !rel.nodes.has(n.id)) continue;
+    if (n.cluster && opts.collapsed?.has(n.cluster)) continue;
     const p = pos.get(n.id) ?? { x: 0, y: 0 };
     const o = n.cluster ? origin.get(n.cluster) : undefined;
     nodes.push({
@@ -668,11 +675,16 @@ export function toFlow(g: Graph, pos: Positions, opts: FlowOptions = {}): { node
       ...(o ? { parentId: groupId(n.cluster!) } : {}),
       width: NODE_W,
       height: NODE_H,
-      data: { node: n, dim: !!rel && !rel.nodes.has(n.id), hl: !!rel && rel.nodes.has(n.id), selected: opts.selectedId === n.id, shared: (labelCount.get(n.label) ?? 0) > 1, vertical: opts.direction === "TB" },
+      data: { node: n, dim: !!rel && !rel.nodes.has(n.id), hl: !!rel && rel.nodes.has(n.id), selected: opts.selectedId === n.id, shared: (labelCount.get(n.label) ?? 0) > 1, vertical: opts.direction === "TB", agent: opts.agentOf?.(n) ?? null },
     });
   }
   const edges: FlowEdge[] = g.edges
     .filter((e) => pos.has(e.from) && pos.has(e.to))
+    .filter((e) => !opts.hideUnrelated || !rel || rel.edges.has(e.id))
+    .filter((e) => {
+      const from = g.nodes.find((n) => n.id === e.from), to = g.nodes.find((n) => n.id === e.to);
+      return !(from?.cluster && opts.collapsed?.has(from.cluster)) && !(to?.cluster && opts.collapsed?.has(to.cluster));
+    })
     .map((e) => ({
       id: e.id,
       source: e.from,

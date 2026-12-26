@@ -8,7 +8,7 @@
 
   let { data, width, height }: NodeProps<Node<FlowNodeData>> = $props();
   const c = $derived(data.cluster!);
-  const actions = getContext<{ stopCluster: (name: string) => void; focusCluster?: (id: string) => void } | undefined>("graph-actions");
+  const actions = getContext<{ stopCluster: (name: string) => void; focusCluster?: (id: string) => void; collapseCluster?: (id: string) => void } | undefined>("graph-actions");
   const focused = $derived(data.focused === true);
   const icon: Record<string, string> = { compose: "box", kubernetes: "radar", supervisor: "layers", workspace: "folder", git: "branch" };
 </script>
@@ -24,6 +24,7 @@
         <span class="kind">{CLUSTER_LABEL[c.kind]}{c.detail && !c.name.includes(c.detail) ? ` · ${c.detail}` : ""}</span>
         <span class="count">{data.count}</span>
       </button>
+      {#if actions?.collapseCluster}<button type="button" class="focus nodrag" onclick={(e) => { e.stopPropagation(); actions.collapseCluster?.(c.id); }}>Collapse</button>{/if}
     {:else}
       <span class="ic"><Icon name={icon[c.kind] ?? "layers"} size={12} /></span>
       <span class="name">{c.name}</span>

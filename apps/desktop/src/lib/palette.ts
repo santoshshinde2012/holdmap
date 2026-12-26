@@ -4,7 +4,7 @@ export interface Command {
   id: string;
   title: string;
   subtitle?: string;
-  group: "Ports" | "Actions" | "Filters" | "View" | "Settings";
+  group: "Ports" | "Actions" | "Filters" | "View" | "Settings" | "Needs" | "Stacks" | "Changes";
   keywords?: string;
   shortcut?: string[];
   icon?: string;

@@ -39,6 +39,10 @@ export interface CommandState {
   collapsedGroups?: number;
   /** Agents found, each with what tells it apart from a same-named one. */
   agents?: { id: string; name: string; memory_bytes: number; place: string | null; stoppable: boolean }[];
+  needs?: { id: string; title: string }[];
+  stacks?: { file: string; name: string; trusted: boolean }[];
+  changes?: { at: number; text: string; entryId?: string; agentId?: string }[];
+  views?: { name: string }[];
 }
 
 export interface CommandActions {
@@ -83,6 +87,10 @@ export interface CommandActions {
   openAgent?: (id: string) => void;
   /** Opens the reviewed stop for an agent's ports; never stops directly. */
   stopAgent?: (id: string) => void;
+  openNeed?: (id: string) => void;
+  reviewStack?: (file: string, action: "start" | "stop" | "restart") => void;
+  openChange?: (entryId?: string, agentId?: string) => void;
+  applyView?: (name: string) => void;
 }
 
 type AgentSection = "overview" | "capabilities" | "flow" | "insights";
@@ -118,6 +126,13 @@ export function appCommands(st: CommandState, act: CommandActions): Command[] {
       cmds.push({ id: `open-${e.id}`, group: "Actions", icon: "external", title: `Open :${e.port} in browser`, subtitle: title(e), boost, keywords: `browser ${e.port}`, run: () => act.openInBrowser(e) });
   }
   if (act.go) for (const [v, name, icon, keywords] of PLACES) if (v !== st.view) cmds.push({ id: `go-${v}`, group: "View", icon, title: `Go to ${name}`, keywords, run: () => act.go!(v as "home" | AgentSection) });
+  for (const item of st.needs ?? []) cmds.push({ id: `need-${item.id}`, group: "Needs", icon: "alert", title: item.title, keywords: `needs: ${item.title}`, run: () => act.openNeed?.(item.id) });
+  for (const stack of st.stacks ?? []) {
+    if (!stack.trusted) continue;
+    for (const action of ["start", "stop", "restart"] as const) cmds.push({ id: `stack-${action}-${stack.file}`, group: "Stacks", icon: "layers", title: `${action[0].toUpperCase()}${action.slice(1)} ${stack.name}`, keywords: `stack: ${stack.name} ${action}`, run: () => act.reviewStack?.(stack.file, action) });
+  }
+  for (const change of st.changes ?? []) cmds.push({ id: `change-${change.at}-${change.text}`, group: "Changes", icon: "history", title: change.text, keywords: `change: ${change.text}`, run: () => act.openChange?.(change.entryId, change.agentId) });
+  for (const view of st.views ?? []) cmds.push({ id: `view-${view.name}`, group: "View", icon: "filter", title: `Saved view ${view.name}`, keywords: `view ${view.name}`, run: () => act.applyView?.(view.name) });
   const agents = [...st.agents ?? []].sort((a, b) => b.memory_bytes - a.memory_bytes);
   const top = agents[0];
   if (top?.memory_bytes && act.openAgent) cmds.push({ id: "agent-top-ram", group: "Actions", icon: "activity", title: `Most RAM: ${top.name}`, subtitle: humanBytes(top.memory_bytes), keywords: "memory heaviest agent", boost: 2, run: () => act.openAgent!(top.id) });

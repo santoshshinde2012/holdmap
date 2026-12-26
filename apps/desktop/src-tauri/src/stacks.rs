@@ -27,6 +27,8 @@ pub struct StackView {
     pub root: String,
     pub file: String,
     pub trusted: bool,
+    /// Why the file is not trusted, when it isn't. The path is in `file`.
+    pub trust_reason: Option<String>,
     pub services: Vec<StackServiceView>,
 }
 
@@ -47,12 +49,18 @@ fn state_label(state: ServiceState) -> &'static str {
     }
 }
 
-fn view(stack: &Stack, snap: &holdmap_core::Snapshot, trusted: bool) -> StackView {
+fn view(
+    stack: &Stack,
+    snap: &holdmap_core::Snapshot,
+    trusted: bool,
+    trust_reason: Option<String>,
+) -> StackView {
     StackView {
         name: stack.name.clone(),
         root: stack.root.display().to_string(),
         file: stack.file.display().to_string(),
         trusted,
+        trust_reason,
         services: stack
             .status(snap)
             .into_iter()
@@ -72,13 +80,29 @@ fn discover_roots(report: &holdmap_core::agents::AgentsReport) -> Vec<PathBuf> {
             roots.insert(folder.path.clone());
         }
     }
+    for agent in &report.configured {
+        if let Some(folder) = agent
+            .capabilities
+            .locations
+            .iter()
+            .map(|p| p.path.as_str())
+            .find(|p| !p.is_empty())
+        {
+            roots.insert(PathBuf::from(folder));
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        roots.insert(cwd);
+    }
     roots.into_iter().collect()
 }
 
-fn load_stack(path: &Path) -> Result<(Stack, bool), String> {
-    let trusted = stack::check_trusted(path).is_ok();
+fn load_stack(path: &Path) -> Result<(Stack, bool, Option<String>), String> {
+    let trust = stack::check_trusted(path);
+    let trusted = trust.is_ok();
+    let reason = trust.err().map(|e| e.to_string());
     let stack = stack::load(path).map_err(|e| e.to_string())?;
-    Ok((stack, trusted))
+    Ok((stack, trusted, reason))
 }
 
 /// Stacks found from running agents' project folders.
@@ -99,8 +123,8 @@ pub(crate) fn list_stacks(state: &AppState) -> Result<Vec<StackView>, String> {
             continue;
         }
         match load_stack(&file) {
-            Ok((stack, trusted)) => out.push(view(&stack, &snap, trusted)),
-            Err(_) => out.push(StackView {
+            Ok((stack, trusted, reason)) => out.push(view(&stack, &snap, trusted, reason)),
+            Err(error) => out.push(StackView {
                 name: file
                     .parent()
                     .and_then(|p| p.file_name())
@@ -113,6 +137,7 @@ pub(crate) fn list_stacks(state: &AppState) -> Result<Vec<StackView>, String> {
                     .unwrap_or_default(),
                 file: file.display().to_string(),
                 trusted: false,
+                trust_reason: Some(error),
                 services: Vec::new(),
             }),
         }

@@ -102,6 +102,24 @@ fn build_catalog() -> Value {
             "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
         },
         {
+            "name": "list_changes",
+            "title": "Recent local changes",
+            "description": "The kept What changed timeline: port openings, closings and conflicts, agents that started or exited, and skills that changed since they were trusted. Each row is a name, a port and a time. Command lines, environment values, file bodies and secrets are never included.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "list_stacks",
+            "title": "Project stacks",
+            "description": "Project stacks from .holdmap.toml found from running agents' folders. Each stack lists services, ports and running/stopped/conflict/unknown. Trust is the same file check the CLI uses. Commands are not run.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "plan_stack_action",
+            "title": "Plan a stack start, stop or restart",
+            "description": "Preview a reviewed start, stop or restart for one trusted .holdmap.toml. dry_run=true by default. Execution requires dry_run=false and the preview's one-use confirmation_id. Untrusted files are refused. Show the plan and obtain the user's authorization before executing.",
+            "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
+        },
+        {
             "name": "list_needs",
             "title": "What needs the user's attention",
             "description": "The short \"needs you\" list holdmap shows on Home: agents listening on all interfaces, agents running as root or with wider access than usual, documented settings that skip approvals or the sandbox, unpinned MCP servers, dev servers open to the network and open medium-or-worse findings from approved analyzers. Each item has a rule, severity (high/medium), title, detail, target and, where stopping is the usual fix, a stop to preview with stop_port or stop_agent_ports. Read-only: never stops, runs or changes anything.",
@@ -135,7 +153,7 @@ fn build_catalog() -> Value {
         tool["inputSchema"]["additionalProperties"] = json!(false);
         if matches!(
             tool["name"].as_str(),
-            Some("stop_port" | "stop_agent_ports")
+            Some("stop_port" | "stop_agent_ports" | "plan_stack_action")
         ) {
             tool["inputSchema"]["if"] =
                 json!({"required": ["dry_run"], "properties": {"dry_run": {"enum": [false]}}});

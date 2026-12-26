@@ -223,7 +223,7 @@ holdmap                         # interactive TUI (Shift+Tab opens Agents)
 Stops over MCP always preview first and need a one-use `confirmation_id`. Protected processes
 are never stopped. See the [MCP guide](https://santoshshinde2012.github.io/holdmap/docs/mcp/).
 
-**Tool annotations.** All 17 tools set `readOnlyHint`, `destructiveHint`, `idempotentHint` and
+**Tool annotations.** All 20 tools set `readOnlyHint`, `destructiveHint`, `idempotentHint` and
 `openWorldHint`. Only `stop_port` and `stop_agent_ports` are destructive. See
 [`catalog.rs`](crates/holdmap-mcp/src/catalog.rs) for the hints and
 [`schemas.rs`](crates/holdmap-mcp/src/schemas.rs) for input and output schemas.
@@ -238,7 +238,7 @@ and a failed "port in use" command tells you who holds the port.
 
 | Purpose | Commands |
 |---|---|
-| Look | `holdmap list`, `holdmap inspect`, `holdmap explain`, `holdmap graph`, `holdmap agents`, `holdmap needs`, `holdmap watch`, `holdmap ssh HOST` |
+| Look | `holdmap list`, `holdmap inspect`, `holdmap explain`, `holdmap graph`, `holdmap agents`, `holdmap needs`, `holdmap changes`, `holdmap watch`, `holdmap ssh HOST` |
 | Act | `holdmap stop`, `holdmap kill`, `holdmap restart`, `holdmap run`, `holdmap open` |
 | Ports | `holdmap free-port --near 3000`, `holdmap wait 5432 --timeout 30s` |
 | Projects | `holdmap up`, `holdmap down`, `holdmap status`, `holdmap init` |

@@ -6,8 +6,9 @@ import { humanBytes } from "./format";
 export type Urgency = "high" | "medium";
 
 export interface PanelNeed { urgency: Urgency; title: string; action: string }
-export interface PanelDev { port: number; label: string; exposed: boolean; action: string }
-export interface PanelAgent { name: string; place: string | null; cpu: number | null; memory: number; action: string }
+export interface PanelDev { port: number; label: string; exposed: boolean; action: string; stop?: string }
+export interface PanelAgent { name: string; place: string | null; cpu: number | null; cpuUnknown?: string | null; memory: number; action: string }
+export interface PanelChange { at: number; text: string; action: string }
 export interface PanelToggle { name: string; on: boolean; action: string }
 export interface PanelStack { name: string; status: string; start: string; stop: string; restart: string }
 
@@ -54,6 +55,7 @@ export interface PanelData {
   churn: [number, number][];
   /** Project stacks from `.holdmap.toml`. */
   stacks?: PanelStack[];
+  changes?: PanelChange[];
   /** The section to bring into view (the menu-bar item clicked), changing `focusSeq` per click. */
   focus: string | null;
   focusSeq: number;

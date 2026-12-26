@@ -75,7 +75,15 @@
         <h3>Connect your agent</h3>
         <p>Start recording, copy settings for one provider, merge them with your existing configuration, then restart the agent. Only future reported activity appears. Choose one integration per provider to avoid duplicate counts.</p>
         {#if demo}<p>This preview uses example metadata. Recording is available in the local desktop app.</p>
-        {:else}<div class="setup-actions"><ActionPill icon="copy" label="Copy Codex settings" disabled={busy || !recording?.active || !onactivitysetup} onclick={() => copySetup("codex")} /><ActionPill icon="copy" label="Copy Claude Code settings" disabled={busy || !recording?.active || !onactivitysetup} onclick={() => copySetup("claude")} /><ActionPill icon="copy" label="Copy Gemini CLI settings" disabled={busy || !recording?.active || !onactivitysetup} onclick={() => copySetup("gemini")} /><ActionPill icon="copy" label="Copy Copilot settings" disabled={busy || !recording?.active || !onactivitysetup} onclick={() => copySetup("copilot")} /></div>{/if}
+        {:else}
+          {#if !recording?.active}<p>Recording must be on to receive calls. You can copy setup first.</p>{/if}
+          <div class="setup-actions"><ActionPill icon="copy" label="Copy Codex settings" disabled={busy || !onactivitysetup} onclick={() => copySetup("codex")} /><ActionPill icon="copy" label="Copy Claude Code settings" disabled={busy || !onactivitysetup} onclick={() => copySetup("claude")} /><ActionPill icon="copy" label="Copy Gemini CLI settings" disabled={busy || !onactivitysetup} onclick={() => copySetup("gemini")} /><ActionPill icon="copy" label="Copy Copilot settings" disabled={busy || !onactivitysetup} onclick={() => copySetup("copilot")} /></div>
+          <ol class="checklist">
+            {#each [["codex", "Codex"], ["claude", "Claude Code"], ["gemini", "Gemini CLI"], ["copilot", "Copilot"]] as [, name]}
+              <li><b>{name}</b> · {recording?.active ? "recording on" : "start recording"} · copy settings · restart the agent · {records > 0 ? "first call received" : "waiting for a call"}</li>
+            {/each}
+          </ol>
+        {/if}
         <p class="setup-note">Configuration includes a private local token. Settings are never changed automatically. Claude Code tracing is a beta capability. Completed telemetry spans appear when exported; hooks may report a request without a completion.</p>
       </section>
     {/if}

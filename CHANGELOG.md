@@ -22,6 +22,11 @@ by [release-please](https://github.com/googleapis/release-please) from
 - Vite 8.4.6, serde_json 1.0.157, and the site's css-what, domutils and semver updates clear the current advisories.
 - svelte-check accessibility warnings, pinned uvx packages in the browser demo, `robots.txt` and `llms.txt`, a CLI test for the nothing-to-check note, and the unpinned-server names behind that note.
 - The MCP & skills catalog and analyzer Results table offer Show in folder next to Copy path. The tray names why CPU could not be read.
+- What changed keeps a short local history with times and a kind filter. Needs you can be grouped and snoozed. Home cards stay quieter until hover. Stacks that are not trusted show the file path and why.
+- The port list marks new and conflicting ports, can stop a multi-select through one reviewed plan, and can save a named view. The graph can focus on neighbours, collapse a cluster, and tint services by agent.
+- Agent rail cards show the RAM trend. MCP & skills shows trust beside quality, a coverage note, and a Needs changes list. Flow setup can be copied before recording starts.
+- Security findings support J/K/R triage. The tray can review a stop for one dev server and lists recent changes. ⌘K lists Needs you, stacks and changes. A notification opens its port only if focus follows soon after.
+- The TUI Needs tab opens an item with Enter and reviews a stop with x. `holdmap changes` and MCP `list_changes`, `list_stacks` and `plan_stack_action` share the same local answers.
 
 ## [0.14.0] - 2026-11-21
 

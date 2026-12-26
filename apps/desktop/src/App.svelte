@@ -76,6 +76,23 @@
   let manualRefresh = $state(false);
   let filters = $state<Filters>({ query: "", all: false, proto: "any", dev: false, mine: false, exposed: false });
   let selectedId = $state<string | null>(null);
+  let pickedPorts = $state<Set<string>>(new Set());
+  let homeChanges = $state<import("./lib/changes").ChangeEvent[]>([]);
+  let savedViews = $state<{ name: string; filters: Filters; sort: import("./lib/port-list").Sort }[]>(JSON.parse(prefGet("list.views") ?? "[]"));
+  function saveCurrentView() {
+    const name = filters.exposed ? "Exposed" : filters.dev ? "Dev servers" : "Current filters";
+    savedViews = [...savedViews.filter((v) => v.name !== name), { name, filters: { ...filters }, sort: prefs.sort }];
+    prefSet("list.views", JSON.stringify(savedViews));
+  }
+  function applySavedView(name: string) {
+    const view = savedViews.find((v) => v.name === name);
+    if (!view) return;
+    filters = { ...view.filters };
+    prefs.sort = view.sort;
+    prefs.view = "list";
+  }
+  const freshIds = $derived(new Set(homeChanges.filter((e) => e.kind === "port" && Date.now() - e.at < 5 * 60_000 && e.entryId).map((e) => e.entryId!)));
+  const conflictPorts = $derived(new Set(homeChanges.filter((e) => /conflict/i.test(e.text) && e.port).map((e) => e.port!)));
   // Details are stale-while-revalidate: the last value stays on screen while each scan
   // refreshes it in the background, and the skeleton only shows on a port's first load.
   let explanations = $state.raw<Record<number, Explanation>>({});
@@ -143,15 +160,21 @@
   });
   let AgentsView = $state<typeof import("./components/AgentsView.svelte").default | null>(null);
   let agentsReport = $state.raw<AgentsReport | null>(null);
-  let homeChanges = $state<{ at: number; text: string; entryId?: string; agentId?: string }[]>([]);
   let homeStacks = $state<api.StackView[]>([]);
   let stackReview = $state<{ file: string; action: "start" | "stop" | "restart"; plan: api.StackPlan; busy: boolean } | null>(null);
   let seenTrust = $state<Set<string>>(new Set());
-  function noteChange(text: string, extra: { entryId?: string; agentId?: string } = {}) {
-    homeChanges = [{ at: Date.now(), text, ...extra }, ...homeChanges].slice(0, 12);
+  function noteChange(text: string, extra: { entryId?: string; agentId?: string; kind?: import("./lib/changes").ChangeKind; port?: number; name?: string } = {}) {
+    const event = { at: Date.now(), text, kind: extra.kind ?? (extra.agentId ? "agent" as const : extra.entryId ? "port" as const : "skill" as const), ...extra };
+    homeChanges = [event, ...homeChanges].slice(0, 40);
+    void api.recordChange(event);
   }
   async function loadStacks() { try { homeStacks = await api.stacks(); } catch { homeStacks = []; } }
   async function reviewStack(file: string, action: "start" | "stop" | "restart") {
+    const stack = homeStacks.find((s) => s.file === file);
+    if (stack && !stack.trusted) {
+      toast("info", `${stack.name} is not trusted`, `${stack.trustReason ?? "The stack file failed the CLI trust check."} ${stack.file}`);
+      return;
+    }
     try {
       const plan = await api.stackPlan(file, action);
       stackReview = { file, action, plan, busy: false };
@@ -187,7 +210,7 @@
     for (const skill of fresh) {
       next.add(skill.subject.id);
       const agentId = untrack(() => agentsReport)?.agents.find((a) => skill.subject.agents.includes(a.product))?.id;
-      noteChange(`${skill.subject.name} skill changed since you trusted it`, agentId ? { agentId } : {});
+      noteChange(`${skill.subject.name} skill changed since you trusted it`, { kind: "skill", name: skill.subject.name, ...(agentId ? { agentId } : {}) });
     }
     seenTrust = next;
   });
@@ -436,8 +459,8 @@
     if (previous) {
       const before = new Set(previous.agents.map((a) => a.id));
       const after = new Set(agentsReport.agents.map((a) => a.id));
-      for (const agent of agentsReport.agents) if (!before.has(agent.id)) noteChange(`${agent.name} started`, { agentId: agent.id });
-      for (const agent of previous.agents) if (!after.has(agent.id)) noteChange(`${agent.name} exited`, { agentId: agent.id });
+      for (const agent of agentsReport.agents) if (!before.has(agent.id)) noteChange(`${agent.name} started`, { agentId: agent.id, kind: "agent", name: agent.name });
+      for (const agent of previous.agents) if (!after.has(agent.id)) noteChange(`${agent.name} exited`, { agentId: agent.id, kind: "agent", name: agent.name });
     }
     void loadStacks();
     void insightsStore.afterAgents();
@@ -587,6 +610,16 @@
     return reviewAction(`stop for cluster ${name}`, async () => {
       const plan = await api.plan(`cluster:${name}`, false, false);
       return { entry: null, cluster: c ?? { id: name, name, kind: "workspace", detail: null, root: null, nodes: [] }, plan, force: false, allowProtected: false, phase: "confirm", log: [], report: null };
+    });
+  }
+
+  async function requestStopPicked() {
+    const list = (snapshot?.entries ?? []).filter((e) => pickedPorts.has(e.id));
+    if (list.length < 2) return;
+    if (list.length > 32) { toast("info", "Too many ports for one stop", "A batch supports up to 32 reviewed ports."); return; }
+    return reviewAction(`stop for ${list.length} selected ports`, async () => {
+      const plans = await Promise.all(list.map((entry) => api.plan(stopTarget(entry), false, false)));
+      return { entry: list[0], cluster: null, queue: list.slice(1).map((entry, i) => ({ entry, plan: plans[i + 1] })), plan: plans[0], force: false, allowProtected: false, phase: "confirm" as const, log: [], report: null };
     });
   }
 
@@ -1277,6 +1310,7 @@
     recording: { active: !!capture.session, elapsedMs: capture.elapsed, hasResult: !!capture.result, checking: capture.support.pending, supported: !!capture.support.backend },
     snapshotHasResult: snapshotCaptureState.hasResult, notify: !!config?.notify, density: prefs.density, autostart: autostartOn, graphQuery, singleKeys: prefs.singleKeyShortcuts, collapsedGroups: prefs.collapsed.size,
     agents: agentsReport?.agents.map((a) => ({ id: a.id, name: a.name, memory_bytes: a.memory_bytes, place: agentPlace(a, agentsReport!.agents), stoppable: stoppableEntries(a, snapshot?.entries ?? []).length > 0 })),
+    needs: [], stacks: homeStacks.map((s) => ({ file: s.file, name: s.name, trusted: s.trusted })), changes: homeChanges, views: savedViews,
   }, {
     stopCluster: (name) => void requestClusterStop(name), stopAllDev: () => void requestStopAllDev(), installUpdate: () => void installUpdate(), togglePin: (e) => void togglePin(e),
     goToPort: (e) => { prefs.view = "list"; clearFilters(); selectEntry(e); }, stop: (e) => void requestStop(e, false), openInBrowser: (e) => void open(e),
@@ -1289,6 +1323,9 @@
     toggleDensity: () => { prefs.density = prefs.density === "compact" ? "comfortable" : "compact"; }, toggleAutostart: () => void toggleAutostart(), clearGraphQuery: () => (graphQuery = ""), expandGroups: () => (prefs.collapsed = new Set()),
     go: (v) => { if (v === "home") prefs.view = "home"; else { prefs.view = "agents"; prefs.agentSection = v; } },
     openAgent: (id) => openAgent(id), stopAgent: (id) => void requestStopAgentPorts(id),
+    reviewStack: (file, action) => void reviewStack(file, action),
+    openChange: (entryId, agentId) => { if (entryId) openEntryById(entryId); else if (agentId) openAgent(agentId); },
+    applyView: (name) => applySavedView(name),
   }));
 
   function onKey(e: KeyboardEvent) {
@@ -1371,6 +1408,7 @@
     }
     refresh();
     void loadStacks();
+    void api.listChanges().then((rows) => { if (rows.length) homeChanges = rows.map((e) => ({ ...e, at: e.at_ms ?? e.at, entryId: e.entry_id ?? e.entryId, agentId: e.agent_id ?? e.agentId })); }).catch(() => {});
     void trustStore.load();
     loadSchedules();
     void insightsStore.refresh();
@@ -1397,6 +1435,10 @@
     const unlisten: Promise<() => void>[] = [
       api.onEvent<{ target: string; line: string }>("stop-progress", (p) => { if (confirm) confirm.log = [...confirm.log, p.line]; }),
       api.onEvent<ScheduledAction[]>("schedules-changed", (items) => { schedulesSequence++; schedulesLoading = false; schedulesError = null; acceptSchedules(items, true); }),
+      api.onEvent<number>("review-stop", (port) => {
+        const entry = snapshot?.entries.find((e) => e.port === port);
+        if (entry) void requestStop(entry, false);
+      }),
       api.onEvent<number>("focus-port", async (port) => {
         await refresh();
         clearFilters();
@@ -1533,7 +1575,7 @@
 
   <ViewToolbar bind:view={prefs.view} bind:agentSection={prefs.agentSection} bind:picture={prefs.picture} bind:flowSource={prefs.flowSource} bind:filters bind:sort={prefs.sort} bind:sideOpen={prefs.sideOpen} bind:graphQuery bind:agentQuery
     graphEdges={graph?.stats.edges ?? 0} agentCount={agentsReport ? agentsReport.agents.length : null} securityCount={insightsStore.insights ? findingsTotal(insightsStore.insights.open) : 0} {stats} {filtersActive} {narrow} singleKeys={prefs.singleKeyShortcuts}
-    {projectReady} {projectCaption} onsocketschange={() => refresh()} onclearfilters={clearFilters} />
+    {projectReady} {projectCaption} onsocketschange={() => refresh()} onclearfilters={clearFilters} onsaveview={saveCurrentView} />
 
   <Notices {error} retrying={refreshing} showError={!!error && (!!snapshot || prefs.view !== "list")} hasSnapshot={!!snapshot}
     next={nextSchedule} activeCount={activeSchedules.length} {now} demo={!api.isTauri} onretry={() => refresh(true)} onschedules={openSchedules} />
@@ -1570,7 +1612,9 @@
       </div>
     {:else}
     <PortList bind:listEl {snapshot} {error} {refreshing} {sections} {ordered} collapsed={prefs.collapsed} sort={prefs.sort} density={prefs.density} {pins} links={linkCount} {usage} {selectedId} {busy} hidden={bundles.hidden} bundleMore={bundles.more} ontogglebundle={toggleBundle}
-      query={filters.query} {queryPort} {filtersActive} {stats} {checkingPort} {freePort} {portCheckError}
+      query={filters.query} {queryPort} {filtersActive} {stats} {checkingPort} {freePort} {portCheckError} {freshIds} {conflictPorts} picked={pickedPorts}
+      onpick={(id) => { const next = new Set(pickedPorts); if (next.has(id)) next.delete(id); else next.add(id); pickedPorts = next; }}
+      onstoppicked={() => void requestStopPicked()}
       onretry={() => refresh(true)} oncheckagain={() => portCheckRetry++} onclearfilters={clearFilters} onfindfree={findFree} oncopy={copy} onpinfree={() => openPin(null)}
       ontogglesection={setCollapsed} onselect={(e) => selectEntry(e)} onstop={(e) => requestStop(e, false)} onopen={open} onpin={togglePin} />
     {/if}
@@ -1622,7 +1666,7 @@
 {#if shutdown.visible}<ShutdownDialog intent={shutdown.intent} preview={shutdown.preview} loading={shutdown.loading} busy={shutdown.busy} requested={shutdown.requested} error={shutdown.error} demo={!api.isTauri} onconfirm={() => shutdown.confirm()} onclose={closeShutdown} onretry={() => openShutdown(shutdown.intent)} onschedule={(d) => shutdown.schedule(d)} scheduled={shutdown.scheduled} onviewschedules={openSchedules} />{/if}
 {#if showSchedules && !confirm && !shutdown.visible}<SchedulesDialog {schedules} loading={schedulesLoading} error={schedulesError} demo={!api.isTauri} powerAvailable={!api.isTauri || ["macos", "linux", "windows"].includes(info.platform)} entries={snapshot?.entries ?? []} onclose={closeSchedules} onrefresh={() => loadSchedules(true)} oncancel={cancelSchedule} onschedulepower={() => openShutdown("schedule", "schedules")} onscheduleport={(entry) => { closeSchedules(); requestScheduledStop(entry); }} />{/if}
 {#if pinDialog}<PinDialog port={pinDialog.port} label={pinDialog.label} pinned={pinDialog.pinned} inUse={portHolder} onsave={savePin} onunpin={unpinPort} onclose={() => (pinDialog = null)} />{/if}
-{#if showRemote}<RemoteDialog recent={config?.recent_hosts ?? []} onscan={async (h) => { const r = await api.remoteScan(h); config = await api.getConfig(); return r; }} oncopy={copy} onclose={() => (showRemote = false)} />{/if}
+{#if showRemote}<RemoteDialog recent={config?.recent_hosts ?? []} localPorts={(snapshot?.entries ?? []).map((e) => e.port)} onscan={async (h) => { const r = await api.remoteScan(h); config = await api.getConfig(); return r; }} oncopy={copy} onclose={() => (showRemote = false)} />{/if}
 {#if recordPicking && RegionPicker}
   <RegionPicker purpose="recording" confirmLabel="Record area" even initial={capture.plan.region ?? null} onconfirm={recordPicked} oncancel={() => (recordPicking = false)} />
 {/if}

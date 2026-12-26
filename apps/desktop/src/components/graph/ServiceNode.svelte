@@ -13,6 +13,7 @@
   const exposed = $derived(n.ports.some((p) => p.exposure === "all_interfaces"));
   const usage = $derived(n.kind !== "external" && n.pids.length ? { cpu: `${n.cpu_percent.toFixed(n.cpu_percent < 10 ? 1 : 0)}%`, memory: bytes(n.memory_bytes) } : null);
   const byPort = $derived(!!data.shared && n.ports.length > 0);
+  const agent = $derived(data.agent ?? null);
   const actions = getContext<{ select: (node: typeof n) => void; focus: (id: string) => void }>("service-graph-actions");
 </script>
 
@@ -42,6 +43,7 @@
       {/if}
       {#if n.protected}<span class="lock" title="Protected"><Icon name="lock" size={11} /></span>{/if}
       {#if exposed}<span class="exp" title="Reachable from the network"><Icon name="globe" size={11} /></span>{/if}
+      {#if agent}<span class="sub">{agent}</span>{/if}
     </span>
     <span class="ports">
       {#if byPort}

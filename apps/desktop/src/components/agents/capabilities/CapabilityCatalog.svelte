@@ -7,6 +7,8 @@
   import { skillCounts, skillFolder } from "../../../lib/analyzers";
   import { skillChange } from "../../../lib/skill-quality";
   import { qualityStore } from "../../../lib/skill-quality-store.svelte";
+  import { trustStore } from "../../../lib/trust-store.svelte";
+  import { TRUST_LABEL } from "../../../lib/trust";
   import * as api from "../../../lib/api";
 
   // Cards select a capability. The dossier opens in the workspace sidebar (#capability-details).
@@ -31,7 +33,7 @@
 {#snippet card(item: CapabilityItem)}
   <div class="cap kind-{item.kind}">
     <button class="capability-card" class:selected={selectedId === item.id} aria-expanded={selectedId === item.id} aria-controls={selectedId === item.id ? panelId : undefined} aria-label={capabilityLabel(item)} data-capability-id={item.id} onclick={() => onselect(item.id)}>
-      <span class="card-title"><span class="symbol"><Icon name={item.kind === "skill" ? "sparkles" : "plug"} size={16} /></span><b>{item.name}</b>{#if item.kind === "skill"}{@const skill = item.definition as AgentSkill}<span class="q q-{qualityStore.qualityFor(skill).verdict}" title="Whether a loader would accept this file">{qualityStore.qualityFor(skill).label}</span><FindingsBadge counts={skillCounts(insightsStore.insights, skill.id, skillFolder(skill.source_path))} />{/if}<Icon name={selectedId === item.id ? "panel" : "chevron-down"} size={14} /></span>
+      <span class="card-title"><span class="symbol"><Icon name={item.kind === "skill" ? "sparkles" : "plug"} size={16} /></span><b>{item.name}</b>{#if item.kind === "skill"}{@const skill = item.definition as AgentSkill}{@const trust = trustStore.report?.skills.find((s) => s.subject.id === skill.id)}<span class="q q-{qualityStore.qualityFor(skill).verdict}" title="Whether a loader would accept this file">{qualityStore.qualityFor(skill).label}</span>{#if trust}<span class="q" title="Open skill trust">{TRUST_LABEL[trust.state]}</span>{/if}<FindingsBadge counts={skillCounts(insightsStore.insights, skill.id, skillFolder(skill.source_path))} />{/if}<Icon name={selectedId === item.id ? "panel" : "chevron-down"} size={14} /></span>
       {#if item.kind === "skill"}{@const change = skillChange(qualityStore.qualityFor(item.definition as AgentSkill))}{#if change}<span class="change">{change}</span>{/if}{/if}
       <span class="purpose">{item.kind === "skill" ? (item.definition as AgentSkill).description || "No description." : "MCP server definition. Tools not reported."}</span>
       <span class="metadata"><span class="evidence">{item.kind === "skill" ? "Skill file found" : "MCP definition found"}</span><span>{scopeLabel[item.scope]}</span>{#if item.kind === "mcp"}<span>{enabledLabel(item)}</span>{/if}</span>

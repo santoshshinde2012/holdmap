@@ -748,7 +748,7 @@ export async function insights(): Promise<Insights> {
 }
 
 export interface StackServiceView { name: string; port: number | null; state: string }
-export interface StackView { name: string; root: string; file: string; trusted: boolean; services: StackServiceView[] }
+export interface StackView { name: string; root: string; file: string; trusted: boolean; trustReason?: string | null; services: StackServiceView[] }
 export interface StackPlan { name: string; action: string; lines: string[] }
 
 export async function stacks(): Promise<StackView[]> {
@@ -764,6 +764,26 @@ export async function stackPlan(file: string, action: "start" | "stop" | "restar
 export async function stackRun(file: string, action: "start" | "stop" | "restart"): Promise<StackPlan> {
   if (isTauri) return call("stack_run", { file, action });
   return { name: "demo", action, lines: ["Browser demo: nothing is started or stopped."] };
+}
+
+export async function listChanges(limit = 40): Promise<import("./changes").ChangeEvent[]> {
+  if (isTauri) return call("list_changes", { limit });
+  return [];
+}
+
+export async function recordChange(event: import("./changes").ChangeEvent): Promise<void> {
+  if (!isTauri) return;
+  await call("record_change", {
+    event: {
+      at_ms: event.at,
+      kind: event.kind ?? "port",
+      text: event.text,
+      port: event.port ?? null,
+      name: event.name ?? null,
+      entry_id: event.entryId ?? null,
+      agent_id: event.agentId ?? null,
+    },
+  });
 }
 
 /** The "needs you" list. In the app the Rust rules decide (shared with `holdmap needs` and

@@ -102,13 +102,15 @@ test("a finished run shows a summary and opens the results", async ({ app }) => 
   const dock = app.locator("[data-run-dock]");
   await expect(app.locator("[data-status-run]")).toContainText("Scan done", { timeout: 15_000 });
   await dock.getByRole("button", { name: "View results" }).click();
-  await expect(ws.getByRole("radio", { name: /^Results/ })).toHaveAttribute("aria-checked", "true");
+  await expect(ws.getByRole("radio", { name: /^Findings/ })).toHaveAttribute("aria-checked", "true");
+  await ws.getByRole("button", { name: "Table", exact: true }).click();
   await expect(app.locator("[data-run-history]")).toContainText("SkillSpector");
 });
 
 test("results table: filter, sort, group, details with folder, scope and path", async ({ app }) => {
   const ws = await security(app);
-  await ws.getByRole("radio", { name: /^Results/ }).click();
+  await ws.getByRole("radio", { name: /^Findings/ }).click();
+  await ws.getByRole("button", { name: "Table", exact: true }).click();
   const table = ws.locator("[data-results-table]").first();
   await expect(table).toBeVisible();
   for (const h of ["Severity", "Rule", "Message", "Agent", "Skill", "Folder", "Path"]) await expect(table.getByRole("columnheader", { name: h })).toBeVisible();
@@ -134,7 +136,8 @@ test("results table: filter, sort, group, details with folder, scope and path", 
 
 test("exports carry only what's on screen, in JSON, SARIF, CSV and Markdown", async ({ app }) => {
   const ws = await security(app);
-  await ws.getByRole("radio", { name: /^Results/ }).click();
+  await ws.getByRole("radio", { name: /^Findings/ }).click();
+  await ws.getByRole("button", { name: "Table", exact: true }).click();
   await ws.getByRole("button", { name: "2 medium" }).click();
   const tools = ws.getByRole("group", { name: "Export findings" });
   async function save(label: string, ext: RegExp) {
@@ -174,7 +177,8 @@ test("a rescan says what's new and fixed, and history keeps the counts", async (
   const ws = await security(app);
   await ws.getByRole("button", { name: "Rescan", exact: true }).click();
   await expect(app.locator("[data-status-run]")).toContainText("Scan done", { timeout: 15_000 });
-  await ws.getByRole("radio", { name: /^Results/ }).click();
+  await ws.getByRole("radio", { name: /^Findings/ }).click();
+  await ws.getByRole("button", { name: "Table", exact: true }).click();
   const changes = ws.locator("[data-run-changes]");
   await expect(changes).toContainText("new");
   await expect(changes).toContainText("fixed since the previous run");
@@ -200,7 +204,8 @@ test("mark reviewed keeps a reason that shows with the finding", async ({ app })
 test("at 390px the results tab and run history stay inside the workspace", async ({ app }) => {
   await app.setViewportSize({ width: 390, height: 844 });
   const ws = await security(app);
-  await ws.getByRole("radio", { name: /^Results/ }).click();
+  await ws.getByRole("radio", { name: /^Findings/ }).click();
+  await ws.getByRole("button", { name: "Table", exact: true }).click();
   await expect(app.locator("[data-run-history]")).toBeVisible();
   // Wide tables scroll in their own box; the workspace itself never scrolls sideways.
   const overflow = await ws.evaluate((el) => el.scrollWidth - el.clientWidth);

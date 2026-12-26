@@ -296,6 +296,9 @@ fn cli_mcp_discovers_tools_context_and_workflows_and_calls_typed_read_tools() {
             "list_skill_quality",
             "list_skill_trust",
             "list_risks",
+            "list_changes",
+            "list_stacks",
+            "plan_stack_action",
             "list_needs",
             "get_agent_flow",
             "stop_agent_ports",
@@ -314,7 +317,7 @@ fn cli_mcp_discovers_tools_context_and_workflows_and_calls_typed_read_tools() {
             tool["annotations"]["readOnlyHint"],
             !matches!(
                 tool["name"].as_str(),
-                Some("stop_port" | "stop_agent_ports")
+                Some("stop_port" | "stop_agent_ports" | "plan_stack_action")
             )
         );
     }
@@ -422,14 +425,14 @@ fn cli_mcp_negotiates_every_supported_version_without_mixed_error_results() {
         let mut client = McpClient::start(version);
         let discovery = client.request("tools/list", json!({}));
         let tools = discovery["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 17);
+        assert_eq!(tools.len(), 20);
         for tool in tools {
             assert_eq!(tool.get("outputSchema").is_some(), version >= "2025-06-18");
             assert_eq!(tool.get("title").is_some(), version >= "2025-06-18");
             assert_eq!(tool.get("annotations").is_some(), version >= "2025-03-26");
             if matches!(
                 tool["name"].as_str(),
-                Some("stop_port" | "stop_agent_ports")
+                Some("stop_port" | "stop_agent_ports" | "plan_stack_action")
             ) {
                 assert_eq!(
                     tool["inputSchema"]["properties"]["dry_run"]["default"],

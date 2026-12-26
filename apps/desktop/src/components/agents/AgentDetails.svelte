@@ -86,6 +86,9 @@
     <OpenFull label="Open in Security" icon="shield" hint="Findings and analyzer results" onopen={oninsights} />
   </div>
 
+  {#if agent.ports.some((p) => p.exposure === "all_interfaces")}
+    <p class="need-link"><button type="button" onclick={() => { const port = agent.ports.find((p) => p.exposure === "all_interfaces"); const entry = port && entryFor(port.entry_id); if (entry) onentry(entry); }}>Open the exposed port</button></p>
+  {/if}
   <OverviewTab {agent} {report} {base} {onreveal} {oneditor} {onfolder} oninspect={inspect} />
 
   {#if agent.ports.length}

@@ -46,6 +46,11 @@
     hidden = new Set(),
     bundleMore = new Map(),
     ontogglebundle = () => {},
+    freshIds = new Set<string>(),
+    conflictPorts = new Set<number>(),
+    picked = new Set<string>(),
+    onpick,
+    onstoppicked,
   }: {
     listEl?: HTMLDivElement;
     snapshot: Snapshot | null;
@@ -83,6 +88,11 @@
     hidden?: ReadonlySet<string>;
     bundleMore?: ReadonlyMap<string, SocketBundle>;
     ontogglebundle?: (key: string) => void;
+    freshIds?: ReadonlySet<string>;
+    conflictPorts?: ReadonlySet<number>;
+    picked?: ReadonlySet<string>;
+    onpick?: (id: string) => void;
+    onstoppicked?: () => void;
   } = $props();
   const hasRows = $derived(!!snapshot && ordered.length > 0);
 </script>
@@ -144,6 +154,9 @@
       </EmptyState>
     {/if}
   {:else}
+    {#if picked.size > 1 && onstoppicked}
+      <div class="batch"><Button size="sm" variant="danger" onclick={onstoppicked}>Stop {picked.size} selected…</Button></div>
+    {/if}
     {#each sections as s (s.id)}
       {@const isCollapsed = !!s.title && collapsed.has(s.id)}
       <div class="lgroup" role="group" aria-labelledby={s.title ? `gl-${s.id}` : undefined} aria-label={s.title ? undefined : "Ports"}>
@@ -155,6 +168,7 @@
             {#each s.items as e (e.id)}
               {#if !hidden.has(e.id)}
                 <PortRow entry={e} {density} pinned={pins.has(e.port)} links={links.get(e.id) ?? 0} usage={usage[e.id] ?? []} selected={e.id === selectedId} busy={!!busy[e.id]}
+                  fresh={freshIds.has(e.id)} conflict={conflictPorts.has(e.port)} picked={picked.has(e.id)} onpick={() => onpick?.(e.id)}
                   more={bundleMore.get(e.id) ?? null} ontogglebundle={() => { const bundle = bundleMore.get(e.id); if (bundle) ontogglebundle(bundle.key); }}
                   posinset={ordered.indexOf(e) + 1} setsize={ordered.length}
                   onselect={() => { onselect(e); listEl?.focus({ preventScroll: true }); }} onstop={() => onstop(e)} onopen={() => onopen(e)} onpin={() => onpin(e)} />

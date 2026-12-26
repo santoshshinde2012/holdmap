@@ -148,7 +148,7 @@ test("Insights explains which analyzer covers which agent, as a graph", async ({
   await openAgents(app);
   await app.getByRole("radio", { name: /^Security\b/ }).click();
   const tab = app.getByRole("region", { name: "Security workspace" });
-  await tab.getByRole("radio", { name: /^Pipeline/ }).click();
+  await tab.getByRole("radio", { name: /^Analyzers/ }).click();
   const overview = tab.getByRole("group", { name: "Analyzers and the agents they cover" });
   await expect(overview.locator(".svelte-flow")).toBeVisible();
   await expect(overview.locator('[data-graph-node="analyzer:nvidia.skillspector"]')).toContainText("SkillSpector");
@@ -171,7 +171,7 @@ test("narrow windows get the analyzer graphs as a stacked list", async ({ app })
   await openAgents(app);
   await app.getByRole("radio", { name: /^Security\b/ }).click();
   const tab = app.getByRole("region", { name: "Security workspace" });
-  await tab.getByRole("radio", { name: /^Pipeline/ }).click();
+  await tab.getByRole("radio", { name: /^Analyzers/ }).click();
   const list = tab.getByRole("list", { name: "Analyzers and the agents they cover (list)" });
   await expect(list).toBeVisible();
   await list.getByRole("button", { name: /SkillSpector/ }).click();

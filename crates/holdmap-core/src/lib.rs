@@ -24,6 +24,7 @@
 
 pub mod agents;
 pub mod attention;
+pub mod changes;
 pub mod details;
 pub mod docker;
 pub mod engine;

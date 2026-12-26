@@ -54,6 +54,16 @@ pub(crate) fn input_schema(name: &str) -> Value {
             "min_band": {"type": "string", "enum": ["low", "elevated", "high", "critical"], "default": "low"}
         }}),
         "list_needs" => json!({"type": "object", "properties": {}}),
+        "list_changes" => json!({"type": "object", "properties": {
+            "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20}
+        }}),
+        "list_stacks" => json!({"type": "object", "properties": {}}),
+        "plan_stack_action" => json!({"type": "object", "properties": {
+            "file": {"type": "string", "minLength": 1, "description": "Absolute path of a .holdmap.toml from list_stacks"},
+            "action": {"type": "string", "enum": ["start", "stop", "restart"]},
+            "dry_run": {"type": "boolean", "default": true},
+            "confirmation_id": {"type": "string", "minLength": 1, "maxLength": 128}
+        }, "required": ["file", "action"]}),
         "stop_agent_ports" => json!({"type": "object", "properties": {
                 "agent": {"type": "string", "minLength": 1, "description": "Match product, name, vendor, folder, tool name or exact root/owned-child PID; use a specific match"},
                 "dry_run": {"type": "boolean", "default": true, "description": "Only return plans; set false only after user authorization"},
@@ -470,6 +480,12 @@ pub(crate) fn output_schema(name: &str) -> Value {
         ),
         "list_risks" => object(json!({"risks": {"type": "array"}}), &["risks"]),
         "list_needs" => object(json!({"items": {"type": "array"}}), &["items"]),
+        "list_changes" => object(json!({"events": {"type": "array"}}), &["events"]),
+        "list_stacks" => object(json!({"stacks": {"type": "array"}}), &["stacks"]),
+        "plan_stack_action" => object(
+            json!({"name": {"type": "string"}, "action": {"type": "string"}, "lines": {"type": "array"}, "dry_run": {"type": "boolean"}, "confirmation_id": {"type": ["string", "null"]}}),
+            &["name", "action", "lines", "dry_run"],
+        ),
         "wait_for_port" => object(
             json!({"port": port(), "ready": {"type": "boolean"}, "elapsed_ms": count()}),
             &["port", "ready", "elapsed_ms"],

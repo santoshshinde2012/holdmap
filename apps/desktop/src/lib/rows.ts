@@ -30,8 +30,10 @@ export interface RowBadge { id: string; label: string; tone: BadgeTone; icon?: s
  * Badges in priority order: what changes a decision (network exposure, protection) beats
  * context (container runtime, owner), which beats trivia (graph link count).
  */
-export function rowBadges(e: PortEntry, links = 0): RowBadge[] {
+export function rowBadges(e: PortEntry, links = 0, marks: { fresh?: boolean; conflict?: boolean } = {}): RowBadge[] {
   const out: RowBadge[] = [];
+  if (marks.conflict) out.push({ id: "conflict", label: "Conflict", tone: "amber", icon: "alert", tip: "This port conflicted recently" });
+  if (marks.fresh) out.push({ id: "fresh", label: "New", tone: "blue", tip: "Opened in the last few minutes" });
   if (e.exposure === "all_interfaces")
     out.push({ id: "exposed", label: "Exposed", tone: "amber", icon: "globe", tip: `Bound to ${e.addresses.join(", ")}: reachable from your network` });
   if (e.protected) out.push({ id: "protected", label: "Protected", tone: "neutral", icon: "lock", tip: "Protected: holdmap won't stop this without an explicit override" });

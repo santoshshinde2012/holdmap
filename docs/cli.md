@@ -60,6 +60,7 @@ Global options (accepted by every command): `--color <auto|always|never>` (env `
 | [`holdmap insights snooze`](#holdmap-insights-snooze) | Hide a finding for some days (1 to 90), or until a date |
 | [`holdmap insights reopen`](#holdmap-insights-reopen) | Show a reviewed or snoozed finding again |
 | [`holdmap needs`](#holdmap-needs) | What needs you: exposed agents, wide access, risky settings, unpinned MCP servers |
+| [`holdmap changes`](#holdmap-changes) | Recent local changes: names, ports and times only |
 | [`holdmap watch`](#holdmap-watch) | Stream port events: new listeners, closed listeners, conflicts |
 | [`holdmap pin`](#holdmap-pin) | Pin a port (favourite): shown first and watched even when free |
 | [`holdmap unpin`](#holdmap-unpin) | Remove a pin |
@@ -107,6 +108,7 @@ Commands:
   analyzers    Opt-in analyzers (SkillSpector, OSV lookup): see what one gets, approve, run, revoke
   insights     Findings from approved analyzers, as text, JSON or SARIF
   needs        What needs you: exposed agents, wide access, risky settings, unpinned MCP servers
+  changes      Recent local changes: names, ports and times only
   watch        Stream port events: new listeners, closed listeners, conflicts
   pin          Pin a port (favourite): shown first and watched even when free
   unpin        Remove a pin
@@ -1177,6 +1179,22 @@ Usage: holdmap needs [OPTIONS]
 Options:
       --json           Machine-readable JSON output
       --fail           Exit with status 1 when any item is listed
+      --color <COLOR>  When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
+                       auto, always, never]
+      --no-docker      Don't query Docker/Podman/OrbStack/Colima
+  -h, --help           Print help
+```
+
+## holdmap changes
+
+```text
+Recent local changes: names, ports and times only
+
+Usage: holdmap changes [OPTIONS]
+
+Options:
+      --json           Machine-readable JSON output
+      --limit <LIMIT>  How many newest events to show [default: 20]
       --color <COLOR>  When to use colours [env: HOLDMAP_COLOR=] [default: auto] [possible values:
                        auto, always, never]
       --no-docker      Don't query Docker/Podman/OrbStack/Colima
