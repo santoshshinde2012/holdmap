@@ -303,7 +303,7 @@
       </div>
     </div>
     {#if coverage.some((item) => /CODEX_HOME|CLAUDE_CONFIG_DIR|COPILOT_HOME|XDG_CONFIG_HOME|custom home/i.test(item.text))}
-      <p class="coverage-banner" role="status">Partial coverage: a custom home is set. <button type="button" onclick={() => openPanel("coverage")}>Open Coverage</button></p>
+      <p class="coverage-banner" role="status">Partial coverage: a custom home is set. <button type="button" onclick={() => openPanel("coverage")}>Review limits</button></p>
     {/if}
     {#if report && agents.length}
       <div class="sub">

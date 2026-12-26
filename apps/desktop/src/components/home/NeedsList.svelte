@@ -50,12 +50,12 @@
               <span class="dot" aria-hidden="true"></span><span class="t">{item.title}{#if held}&nbsp;· snoozed{/if}</span>
             </button>
             <span class="acts">
-              {#if item.stop}<button type="button" class="act" onclick={() => onstop(item)} aria-label="Review stop plan: {item.title}"><Icon name="stop" size={11} />Stop…</button>{/if}
+              {#if item.stop}<button type="button" class="act" onclick={() => onstop(item)} aria-label="Stop… Review stop plan: {item.title}"><Icon name="stop" size={11} />Stop…</button>{/if}
               {#if held}
                 <button type="button" class="act" onclick={() => { unsnooze(item.id); tick += 1; }}>Unsnooze</button>
               {:else}
-                <button type="button" class="act" onclick={() => hide(item, "hour")} aria-label="Snooze {item.title} for 1 hour">1h</button>
-                <button type="button" class="act" onclick={() => hide(item, "restart")} aria-label="Snooze {item.title} until restart">Later</button>
+                <button type="button" class="act" onclick={() => hide(item, "hour")} aria-label="1h: Snooze {item.title} for 1 hour">1h</button>
+                <button type="button" class="act" onclick={() => hide(item, "restart")} aria-label="Later: Snooze {item.title} until restart">Later</button>
               {/if}
               <button type="button" class="act icon" onclick={() => onopen(item)} aria-label="Open: {item.title}" use:tooltip={{ text: "Open details", placement: "bottom" }}><Icon name="arrow" size={12} /></button>
             </span>

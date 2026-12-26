@@ -1095,7 +1095,7 @@ class WorkflowCostTests(unittest.TestCase):
         desktop = workflow.split("\n  desktop-linux:\n", 1)[1]
         for name in ("ubuntu-22.04", "macos-latest", "windows-latest"):
             self.assertIn(f"name: desktop build ({name})", desktop)
-        self.assertEqual(desktop.count("needs: [frontend, test]"), 3)
+        self.assertEqual(desktop.count("needs: [changes, frontend, test]"), 3)
         self.assertEqual(desktop.count("timeout-minutes: 35"), 3)
         self.assertNotIn("matrix.os", desktop)
         self.assertIn("github.event_name == 'push'", desktop)
@@ -1105,14 +1105,28 @@ class WorkflowCostTests(unittest.TestCase):
         self.assertIn("types: [opened, synchronize, reopened, labeled]", workflow)
         self.assertNotIn("timeout-minutes: 60", workflow)
 
-    def test_codeql_swift_runs_on_main_and_the_schedule_only(self):
+    def test_codeql_runs_on_main_and_manual_dispatch_only(self):
         workflow = (ROOT / ".github/workflows/codeql.yml").read_text()
-        languages, swift = workflow.split("\n  analyze-swift:\n", 1)
-        self.assertNotIn("github.event_name != 'pull_request'", languages)
-        self.assertIn("github.event_name != 'pull_request'", swift)
-        self.assertIn('cron: "17 3 * * 1"', workflow)
-        self.assertIn('"*.md"', workflow)
-        self.assertIn('"docs/**"', workflow)
+        self.assertIn("branches: [main]", workflow)
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("pull_request:", workflow)
+        self.assertNotIn("schedule:", workflow)
+        self.assertIn("analyze-swift:", workflow)
+
+    def test_ci_cancels_superseded_pull_requests_and_detects_changed_areas(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("cancel-in-progress: ${{ github.event_name == 'pull_request' }}", workflow)
+        self.assertIn("scripts/ci-changed-areas.sh", workflow)
+        self.assertIn("needs.changes.outputs.rust == 'true'", workflow)
+        self.assertIn("needs.changes.outputs.frontend == 'true'", workflow)
+        self.assertNotIn("cancel-in-progress: true", workflow)
+
+    def test_dependency_audit_has_no_daily_schedule(self):
+        workflow = (ROOT / ".github/workflows/security.yml").read_text()
+        self.assertIn("workflow_dispatch:", workflow)
+        self.assertNotIn("schedule:", workflow)
+        self.assertFalse((ROOT / ".github/dependabot.yml").exists())
+        self.assertFalse((ROOT / ".github/workflows/release-please.yml").exists())
 
     def test_release_artifacts_expire_and_build_jobs_time_out(self):
         workflow = (ROOT / ".github/workflows/release.yml").read_text()

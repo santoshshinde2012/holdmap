@@ -5,6 +5,8 @@ name: CI
 # label is added later). Release tags build the installers in desktop-release.yml, so this
 # workflow does not repeat those builds. Desktop builds wait for the frontend and test jobs.
 # Each OS is its own job: jobs.*.if cannot read matrix, and a skipped job still reports success.
+# Job-level path detection skips work whose inputs did not change. Docs-only pull requests
+# still run the Rust tests, which check the CLI reference and Markdown links.
 on:
   push:
     branches: [main]
@@ -19,7 +21,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -27,10 +29,34 @@ env:
 # rustc warning override on the byte-preserved upstream GLib dependency.
 
 jobs:
-  msrv:
-    name: minimum Rust version (1.95)
+  changes:
+    name: changed areas
     # An unrelated label must not restart CI. ci-full does, so the desktop matrix can widen.
     if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      test: ${{ steps.filter.outputs.test }}
+      lint: ${{ steps.filter.outputs.lint }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      native: ${{ steps.filter.outputs.native }}
+      supply: ${{ steps.filter.outputs.supply }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: filter
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GITHUB_EVENT_ACTION: ${{ github.event.action }}
+        run: bash scripts/ci-changed-areas.sh
+
+  msrv:
+    name: minimum Rust version (1.95)
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
@@ -66,7 +92,8 @@ jobs:
 
   lint:
     name: fmt + clippy + docs
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -102,12 +129,13 @@ jobs:
         run: cargo doc --no-deps --locked -p holdmap-core -p holdmap-mcp -p holdmap-activity -p holdmap-analyzers -p holdmap
         env:
           RUSTDOCFLAGS: -D warnings
-      - name: Versions agree (Cargo, npm, Tauri, release-please)
+      - name: Versions agree (Cargo, npm, Tauri, README)
         run: scripts/check-versions.sh
 
   test:
     name: test (${{ matrix.os }})
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -149,7 +177,8 @@ jobs:
 
   supply-chain:
     name: supply chain (cargo-deny, npm audit, actionlint)
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    needs: changes
+    if: needs.changes.outputs.supply == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -220,7 +249,8 @@ jobs:
 
   frontend:
     name: desktop frontend
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    needs: changes
+    if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     defaults:
@@ -267,9 +297,15 @@ jobs:
 
   desktop-linux:
     name: desktop build (ubuntu-22.04)
-    # No status function in the if, so a failed or skipped test still skips the build.
-    needs: [frontend, test]
-    if: github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full'
+    # Skip when frontend or tests failed. A skipped frontend or test job is allowed when
+    # that area did not change; a native or frontend change still builds the Linux app.
+    needs: [changes, frontend, test]
+    if: >-
+      !cancelled()
+      && needs.changes.result == 'success'
+      && needs.changes.outputs.native == 'true'
+      && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
+      && (needs.test.result == 'success' || needs.test.result == 'skipped')
     runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps: &desktop_steps
@@ -357,9 +393,13 @@ jobs:
 
   desktop-macos:
     name: desktop build (macos-latest)
-    needs: [frontend, test]
+    needs: [changes, frontend, test]
     if: &hosted_desktop_if >-
-      (github.event_name != 'pull_request' || github.event.action != 'labeled' || github.event.label.name == 'ci-full')
+      !cancelled()
+      && needs.changes.result == 'success'
+      && needs.changes.outputs.native == 'true'
+      && (needs.frontend.result == 'success' || needs.frontend.result == 'skipped')
+      && (needs.test.result == 'success' || needs.test.result == 'skipped')
       && (
         github.event_name == 'push'
         || github.event_name == 'workflow_dispatch'
@@ -371,7 +411,7 @@ jobs:
 
   desktop-windows:
     name: desktop build (windows-latest)
-    needs: [frontend, test]
+    needs: [changes, frontend, test]
     if: *hosted_desktop_if
     runs-on: windows-latest
     timeout-minutes: 35

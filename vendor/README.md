@@ -60,7 +60,7 @@ G_DEBUG=fatal-warnings MALLOC_PERTURB_=165 cargo test -p holdmap-desktop --locke
 `cargo-deny` checks transitive unsoundness advisories with `unsound = "all"`. It does not scan
 local path packages against registry advisories, so a clean result alone does not verify these
 source changes. The source verifier and optimized runtime regressions are required checks; no
-advisory is ignored. Dependabot may continue reporting the default branch's registry
+advisory is ignored. GitHub dependency alerts may continue reporting the default branch's registry
 declaration until this change is merged and its dependency graph refreshes. The original
 registry crate and older released lockfiles remain affected. Track remediation through the
 changed source and resolution, rather than describing the original advisory as a false positive.

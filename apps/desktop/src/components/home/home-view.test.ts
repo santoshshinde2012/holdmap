@@ -89,7 +89,7 @@ describe("HomeView cards", () => {
     const docker = p.report.agents.find((a) => a.product === "docker-desktop")!;
     await fireEvent.click(view.getByRole("button", { name: "Open Docker Desktop" }));
     expect(p.onopenagent).toHaveBeenCalledWith(docker.id);
-    await fireEvent.click(view.getByRole("button", { name: "Review stop plan: Docker Desktop" }));
+    await fireEvent.click(view.getByRole("button", { name: "Stop… Review stop plan: Docker Desktop" }));
     expect(onstopagent).toHaveBeenCalledWith(docker.id);
     await fireEvent.click(within(card(view, "Docker Desktop")).getAllByRole("button", { name: /^Port / })[0]);
     await fireEvent.click(within(view.getByRole("menu")).getByRole("menuitem", { name: "Details" }));
@@ -136,7 +136,7 @@ describe("HomeView cards", () => {
     expect(view.getByText(/can be reached from other machines/)).toBeTruthy();
     await fireEvent.click(title);
     expect(title.getAttribute("aria-expanded")).toBe("false");
-    const stops = view.getAllByRole("button", { name: /^Review stop plan:/ });
+    const stops = view.getAllByRole("button", { name: /^Stop… Review stop plan:/ });
     for (const b of stops) await fireEvent.click(b);
     expect(onstopagent.mock.calls.length + onstopentry.mock.calls.length).toBe(stops.length);
   });

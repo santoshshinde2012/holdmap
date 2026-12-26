@@ -44,7 +44,7 @@ The repository root is the Rust workspace; each surface keeps its source and too
 | `docs/` | Architecture, agent flow, benchmarks, generated CLI reference, diagrams and screenshots used by the README and site |
 | `scripts/` | Workspace checks, CLI documentation generation, benchmarks and development helpers |
 | `vendor/` | Audited third-party fixes, preserved upstream snapshots and provenance |
-| `.github/` | CI, release, dependency updates and website deployment |
+| `.github/` | CI, release and website deployment |
 
 Keep source assets and their licences with the surface that uses them. Commit generated
 `docs/cli.md`, published screenshots and website media because they are consumed directly.
@@ -140,20 +140,18 @@ search, navigation and port details using deterministic demo data. The CLI integ
 launch the actual MCP server, negotiate every supported protocol version and verify discovery,
 read tools and malformed stop rejection against isolated local listeners.
 
-CI runs Rust tests on Linux, macOS and Windows. Native desktop builds run on Linux for every
-pull request, and on macOS and Windows for pushes to `main`, manual runs, and pull requests
-labeled `ci-full` (adding that label re-runs CI). Release tags build the desktop installers in
-the release workflow. Chromium browser tests run on Linux and gate native builds. Dependency
-checks include both npm lockfiles and the full Cargo workspace, and fail on known advisories at
-every severity. Gitleaks checks the full fetched Git history and current source with redacted
-findings. CodeQL checks Rust, JavaScript/TypeScript, Python and GitHub Actions on pull requests
-and on `main`. Swift analysis compiles the production native capture adapter on macOS without
-running it, on pushes to `main` and the weekly schedule. Docs-only pull requests still run CI,
-because the tests check the CLI reference and Markdown links. A daily workflow checks newly published
-dependency advisories; Dependabot maintains desktop, website, Rust and workflow updates as one
-weekly grouped pull request (`all-dependencies` in `.github/dependabot.yml`).
-Repository administrators should enable Dependabot alerts and security updates in GitHub's
-security settings; those settings are separate from the committed update configuration.
+CI runs Rust tests on Linux, macOS and Windows. Native desktop builds run on Linux when Rust or
+desktop files change, and on macOS and Windows for pushes to `main`, manual runs, and pull
+requests labeled `ci-full` (adding that label re-runs CI). Jobs skip when their inputs did not
+change; docs-only pull requests still run the Rust tests, because those tests check the CLI
+reference and Markdown links. Release tags build the desktop installers in the release workflow.
+Chromium browser tests run on Linux and gate native builds. Dependency checks include both npm
+lockfiles and the full Cargo workspace, and fail on known advisories at every severity. Gitleaks
+checks the full fetched Git history and current source with redacted findings. CodeQL checks
+Rust, JavaScript/TypeScript, Python, GitHub Actions and the production native capture adapter on
+`main` and on manual runs. A manual dependency workflow can recheck advisories without a source
+change. Repository administrators may still enable Dependabot alerts in GitHub's security
+settings; this repository does not open automated dependency pull requests.
 
 When the macOS desktop job runs, it also exercises the unchanged updater adapter with a genuine
 Tauri runtime.
@@ -323,23 +321,18 @@ alone. Rename files with `git mv` so their history follows them.
 
 Use [Conventional Commits](https://www.conventionalcommits.org/) (`feat(cli): add --wide to list`,
 `fix(core): …`, `docs: …`; `feat!:` or a `BREAKING CHANGE:` footer for breaking changes) and keep
-pull requests focused. The commit types drive the version bump and the changelog.
+pull requests focused. The commit types keep history readable and help prepare changelog entries.
 
 ## Releasing
 
 Versions follow [SemVer](https://semver.org/). One `vX.Y.Z` tag releases everything:
 
-- [release-please](https://github.com/googleapis/release-please) keeps a `chore: release X.Y.Z`
-  pull request open. It bumps every version (`Cargo.toml`, `Cargo.lock`, the desktop
-  `package.json`, `package-lock.json` and `tauri.conf.json`) and prepends `CHANGELOG.md`.
-  `scripts/check-versions.sh` fails CI if they ever disagree. It was picked over git-cliff because
-  it maintains the release PR itself; it doesn't create tags or releases here, so the tag stays a
-  deliberate maintainer step.
-  Without `RELEASE_PLEASE_TOKEN`, prepare the same version changes manually, including
-  `version.txt`, `.release-please-manifest.json`, the README source-version marker and generated CLI help;
-  run `scripts/check-versions.sh` and the full validation before opening the release PR.
-  README installer links stay on the website's release-resolved download section; they do not
-  point at filenames from a release that is still being assembled.
+- Prepare the version on a release pull request: bump every version (`Cargo.toml`, `Cargo.lock`,
+  the desktop `package.json`, `package-lock.json` and `tauri.conf.json`), `version.txt`, the
+  README source-version marker and generated CLI help, and prepend `CHANGELOG.md`.
+  `scripts/check-versions.sh` fails CI if they ever disagree. README installer links stay on the
+  website's release-resolved download section; they do not point at filenames from a release
+  that is still being assembled.
 - Pushing the tag runs `release.yml` ([dist](https://github.com/axodotdev/cargo-dist)): CLI
   archives for six targets (macOS arm64/x64, Linux gnu arm64/x64, Linux musl x64, Windows x64),
   shell and PowerShell installers, an npm package tarball, a
@@ -383,7 +376,6 @@ does not regenerate CI with this setting. Keep action pins in the config and wor
 |---|---|
 | Environment `github-pages`: selected deployment branches must allow Branch `main` | Required for both regular website deployments and stable-release dispatches. Published release source is resolved separately through the validated `source_tag` input. |
 | Secret `HOMEBREW_TAP_TOKEN` (fine-grained, contents: write on `santoshshinde2012/homebrew-tap`), then in `dist-workspace.toml` add `"homebrew"` to `installers`, set `tap` and `publish-jobs = ["homebrew"]`, run `dist generate` and review/add the upstream Homebrew publishing job | Homebrew (`brew install santoshshinde2012/tap/holdmap`); off until then, so release notes don't advertise it |
-| Secret `RELEASE_PLEASE_TOKEN` (fine-grained, contents and pull requests: write) | The release PR; the workflow skips with a notice until it exists |
 | Secrets `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`, `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Signed, notarised macOS app (optional) |
 | Secrets `WINDOWS_CERTIFICATE` (base64 `.pfx`), `WINDOWS_CERTIFICATE_PASSWORD` | Signed Windows installers (optional) |
 | `npm run tauri signer generate`, then secrets `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and variable `TAURI_UPDATER_PUBKEY` | In-app updates with signed artifacts and an authenticated release version (optional; keep the private key backed up) |

@@ -38,6 +38,19 @@ concurrency:
 # will be marked as a prerelease.
 on:
   pull_request:
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/**"
+      - "vendor/**"
+      - "apps/desktop/src-tauri/**"
+      - "dist-workspace.toml"
+      - ".github/workflows/release.yml"
+      - ".github/workflows/desktop-release.yml"
+      - "scripts/release-plan.sh"
+      - "scripts/prepare-release-notes.py"
+      - "scripts/check-release-assets.mjs"
+      - "scripts/check-release-recovery.py"
   push:
     tags:
       - '**[0-9]+.[0-9]+.[0-9]+*'

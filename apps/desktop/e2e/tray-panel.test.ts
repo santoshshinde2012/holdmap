@@ -52,9 +52,11 @@ test("every tray panel row is a keyboard-reachable button", async ({ page }) => 
   await page.goto("/tray.html");
   await expect(page.getByText(":5173 is open to the network")).toBeVisible();
   const names: string[] = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 40; i++) {
     await page.keyboard.press("Tab");
-    names.push(await page.evaluate(() => document.activeElement?.textContent?.trim() ?? ""));
+    const name = await page.evaluate(() => document.activeElement?.textContent?.trim() ?? "");
+    names.push(name);
+    if (name === "Quit") break;
   }
   expect(names[0]).toBe("");
   expect(names).toContain("Claude Code listens on all interfaces Look now");

@@ -103,7 +103,8 @@ test("a finished run shows a summary and opens the results", async ({ app }) => 
   await expect(app.locator("[data-status-run]")).toContainText("Scan done", { timeout: 15_000 });
   await dock.getByRole("button", { name: "View results" }).click();
   await expect(ws.getByRole("radio", { name: /^Findings/ })).toHaveAttribute("aria-checked", "true");
-  await ws.getByRole("button", { name: "Table", exact: true }).click();
+  const table = ws.getByRole("button", { name: "Table", exact: true });
+  if (await table.getAttribute("aria-pressed") !== "true") await table.click();
   await expect(app.locator("[data-run-history]")).toContainText("SkillSpector");
 });
 

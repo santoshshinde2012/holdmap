@@ -1,10 +1,20 @@
 # Changelog
 
 All notable changes to holdmap are documented here. The project follows
-[Semantic Versioning](https://semver.org/spec/v2.0.0.html). Once release-please has its token, entries are generated
-by [release-please](https://github.com/googleapis/release-please) from
-[Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/); see
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). See
 [Releasing](CONTRIBUTING.md#releasing).
+
+## [Unreleased]
+
+### Changed
+
+- CI skips jobs whose inputs did not change, Dependabot no longer opens weekly dependency pull
+  requests, and releases are prepared by tagging `vX.Y.Z` after a manual version bump.
+
+### Fixed
+
+- Home Needs you actions keep their visible labels in the accessible name, the empty Agents
+  limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
 
 ## [0.15.0] - 2026-11-29
 

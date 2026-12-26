@@ -1,9 +1,8 @@
 name: Dependency security
 
-# Recheck even when no code changes: newly published advisories must not wait for the next PR.
+# Manual recheck of published advisories. CI already runs cargo-deny and npm audit when
+# lockfiles or supply-chain inputs change, so this workflow has no daily cron.
 on:
-  schedule:
-    - cron: "23 4 * * *"
   workflow_dispatch:
 
 permissions:
