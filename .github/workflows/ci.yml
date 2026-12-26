@@ -1,6 +1,6 @@
 name: CI
 
-# Pull requests build the desktop app on Linux. macOS and Windows desktop builds run for
+# Pull requests build the desktop app and run the tests on Linux only. macOS and Windows tests and desktop builds run for
 # pushes to main, workflow_dispatch, and pull requests labeled ci-full (including when that
 # label is added later). Release tags build the installers in desktop-release.yml, so this
 # workflow does not repeat those builds. Desktop builds wait for the frontend and test jobs.
@@ -139,7 +139,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Pull requests test on Ubuntu only, unless labeled ci-full. Pushes to main and manual runs test all three.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci-full') && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
