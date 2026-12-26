@@ -85,6 +85,21 @@ function noPinnedNote(report: AgentsReport): string {
   return `No pinned packages to check: ${what}. Pin a version (npx pkg@1.2.3 or uvx pkg==1.2.3) to have it checked.`;
 }
 
+/** Per-server skip reasons, matching the app projector. Names and package specs only: no paths. */
+function unpinnedNotes(report: AgentsReport): string[] {
+  const notes: string[] = [];
+  for (const a of inventories(report)) {
+    for (const s of a.capabilities?.mcp_servers ?? []) {
+      const spec = s.launch?.package;
+      if (!spec || s.launch?.pinned !== false) continue;
+      if (s.launch.runner !== "npx" && s.launch.runner !== "uvx") continue;
+      const note = `${s.name} (${spec}) is not pinned to a version, so it was not checked.`;
+      if (!notes.includes(note)) notes.push(note);
+    }
+  }
+  return notes;
+}
+
 function osvResult(report: AgentsReport): AnalyzerResult {
   const packages = osvPackages(report);
   return {
@@ -92,7 +107,7 @@ function osvResult(report: AgentsReport): AnalyzerResult {
     subjects: packages.map((p) => ({ id: `package:${p.ecosystem}/${p.name}@${p.version}`, kind: "package", name: `${p.name}@${p.version}`, agents: p.agents })),
     findings: [],
     details: packages.map((p) => ({ subject: `package:${p.ecosystem}/${p.name}@${p.version}`, label: "Known advisories", value: "none (sample data)" })),
-    notes: packages.length ? ["Browser demo: no request was sent; results are sample data."] : [noPinnedNote(report)],
+    notes: packages.length ? ["Browser demo: no request was sent; results are sample data."] : [noPinnedNote(report), ...unpinnedNotes(report)],
     duration_ms: 620,
   };
 }
@@ -361,14 +376,13 @@ export class DemoAnalyzers {
         skills.set(dir, entry);
       }
     }
-    const unpinned = inventories(report).flatMap((a) => (a.capabilities?.mcp_servers ?? []).filter((s) => s.launch && s.launch.pinned === false && (s.launch.runner === "npx" || s.launch.runner === "uvx")).map((s) => `${s.name} (${s.launch?.package}) is not pinned to a version, so it was not checked.`));
     return {
       analyzer: this.view(id),
       command: builtin ? null : ["skillspector", "scan", "<copy of the skill folder>", "--format", "json", "--no-llm", "--output", "<private report file>"],
       subjects: builtin
         ? packages.map((p) => ({ subject: { id: `package:${p.ecosystem}/${p.name}@${p.version}`, kind: "package", name: `${p.name}@${p.version}`, agents: p.agents }, input: `${p.ecosystem} ${p.name} ${p.version}` }))
         : [...skills.values()].sort((a, b) => a.input.localeCompare(b.input)),
-      skipped: builtin ? [...new Set(unpinned)] : [],
+      skipped: builtin ? unpinnedNotes(report) : [],
       payload: builtin ? [JSON.stringify({ queries: packages.map((p) => ({ package: { ecosystem: p.ecosystem, name: p.name }, version: p.version })) })] : [],
       env: builtin ? [] : ["PATH", "HOME", "TMPDIR", "TMP", "TEMP", "LANG", "NO_COLOR"],
       sandbox: builtin

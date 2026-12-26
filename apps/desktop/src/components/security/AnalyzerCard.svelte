@@ -44,5 +44,8 @@
   .tags span { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: var(--r-full); background: var(--surface-2); color: var(--muted); font-size: var(--fs-caption); }
   .step { margin: 0; font-size: var(--fs-caption); color: var(--text-2); }
   .step.ph-running { color: var(--accent); } .step.ph-failed { color: var(--danger); } .step.empty { color: var(--muted); }
+  .why { margin: 0; color: var(--muted); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+  .why summary { cursor: pointer; }
+  .why ul { margin: 4px 0 0; padding-left: 1.1em; }
   .foot { display: flex; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border); }
 </style>

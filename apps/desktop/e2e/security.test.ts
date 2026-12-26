@@ -137,6 +137,21 @@ for (const c of nothingToCheck) for (const [theme, width] of [["light", 1280], [
   await expect(dock).toContainText("1 with nothing to check");
   await expect(ws.locator("[data-card-step]").filter({ hasText: c.note })).toContainText(c.next);
   await expect(ws).not.toContainText("nothing to analyse");
+  if (c.query === "demoOsvEmpty=1") {
+    const card = ws.locator("li.card").filter({ hasText: c.name });
+    for (const why of [dock.locator("details.why"), card.locator("details.why")]) {
+      await expect(why).toBeVisible();
+      const summary = why.locator("summary");
+      await summary.focus();
+      await expect(summary).toBeFocused();
+      await summary.press("Enter");
+      await expect(why).toHaveJSProperty("open", true);
+      await expect(why).toContainText("filesystem (@modelcontextprotocol/server-filesystem) is not pinned");
+      await expect(why).toContainText("github (@modelcontextprotocol/server-github) is not pinned");
+      await expect(why).not.toContainText("/Users");
+      await expect(why).not.toContainText(".json");
+    }
+  }
   await axe(app);
   if (process.env.HOLDMAP_SHOTS) await app.screenshot({ path: `${process.env.HOLDMAP_SHOTS}/${c.shot}-empty-${theme}-${width}.png` });
 });

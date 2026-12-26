@@ -15,6 +15,8 @@ All notable changes to holdmap are documented here. The project follows
 
 - Home Needs you actions keep their visible labels in the accessible name, the empty Agents
   limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
+- An OSV run with nothing pinned names each unpinned MCP server behind **Why?** on the run dock
+  and the analyzer card. The notes list server and package names only.
 
 ## [0.15.0] - 2026-11-29
 

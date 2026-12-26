@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { osvPackages } from "./analyzers-demo";
+import { DemoAnalyzers, osvPackages } from "./analyzers-demo";
 import { mockAgents } from "./mock-agents";
 import type { AgentsReport } from "./types";
 
@@ -22,5 +22,22 @@ describe("demo OSV packages", () => {
       { ecosystem: "npm", name: "@modelcontextprotocol/server-filesystem", version: "2025.8.21", agents: ["cursor"] },
       { ecosystem: "PyPI", name: "mcp-server-time", version: "1.2.3", agents: ["cursor"] },
     ]);
+  });
+
+  it("an empty OSV run names each unpinned server after the summary note, with no file paths", () => {
+    const report = withServers(mockAgents(undefined, true), [
+      { id: "github", name: "github", scope: "user", source_path: "/tmp/mcp.json", project_path: null, transport: "stdio", enabled: true, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-github", pinned: false }, env_names: [], header_names: [], runtime: { state: "not_seen", pids: [] } },
+      { id: "files", name: "files", scope: "project", source_path: "/tmp/mcp.json", project_path: null, transport: "stdio", enabled: true, evidence: "observed", launch: { runner: "uvx", package: "mcp-server-time", pinned: false }, env_names: [], header_names: [], runtime: { state: "not_seen", pids: [] } },
+    ]);
+    const demo = new DemoAnalyzers();
+    demo.approve("holdmap.osv");
+    const result = demo.run("holdmap.osv", report);
+    expect(result.subjects).toEqual([]);
+    expect(result.notes[0]).toMatch(/^No pinned packages to check:/);
+    expect(result.notes.slice(1)).toEqual([
+      "github (@modelcontextprotocol/server-github) is not pinned to a version, so it was not checked.",
+      "files (mcp-server-time) is not pinned to a version, so it was not checked.",
+    ]);
+    for (const note of result.notes) expect(note).not.toMatch(/\/tmp\/|mcp\.json/);
   });
 });

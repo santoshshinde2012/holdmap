@@ -78,6 +78,9 @@
   .lbl { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .st-failed .lbl { color: var(--danger); white-space: normal; }
   .empty .dot { background: var(--border-strong); } .empty .lbl { color: var(--muted); white-space: normal; }
+  .why { grid-column: 2 / -1; margin: 0; color: var(--muted); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+  .why summary { cursor: pointer; }
+  .why ul { margin: 4px 0 0; padding-left: 1.1em; }
   .ag { grid-column: 3; color: var(--muted); font-size: var(--fs-caption); }
   footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
   .sum { color: var(--muted); font-size: var(--fs-caption); }
