@@ -31,7 +31,12 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/desktop-home-cards-light.png" width="860" alt="holdmap Home as Cards: each agent with its projects, ports, MCP servers and skills, and a Needs you list (sample data)" />
+  <img src="docs/screenshots/desktop-home-cards-light.png" width="860" alt="holdmap Home as Cards: each agent with its projects, ports, MCP servers and skills, and a Needs you list with leftover processes and findings (sample data)" />
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/desktop-agent-details-light.png" width="420" alt="Agent details for Claude Code: RAM, sandbox access, ports and links into MCP & skills, Flow and Security (sample data)" />
+  <img src="docs/screenshots/desktop-security-findings-light.png" width="420" alt="Agents → Security: open findings by severity, last scan and coverage, plus the supply-chain and remote MCP note (sample data)" />
 </p>
 
 <p align="center">
@@ -39,36 +44,44 @@
   <img src="docs/screenshots/desktop-security-analyzers-light.png" width="420" alt="Agents → Security → Analyzers: cards with publisher, what each checks, on/off or installed state and one action; all off by default (sample data)" />
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/desktop-security-findings-light.png" width="840" alt="Agents → Security: open findings by severity, last scan and coverage, findings grouped by severity with one expanded to its fix, location, analyzer and evidence (sample data)" />
-</p>
-
 ## Features
 
-- **Who owns the port.** The process, command, folder, project, git branch and framework, or
-  the Docker / Podman / OrbStack container, and why the port is busy.
+- **Who owns the port.** The process, command, folder, project, git branch, worktree and
+  framework, or the Docker / Podman / OrbStack container, and why the port is busy.
 - **Safe stops.** Review the plan, stop the whole dev-server tree gracefully (SIGTERM, then
   SIGKILL) and check that the port is free. System processes, shells, IDEs and agent hosts
   are protected.
-- **Your agents.** Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Aider and more:
-  folders, child tools, ports, connections, CPU, memory and access. Memory shows the
-  process-table total plus the private, shared, compressed and virtual counters the OS
-  actually exposes, or **unknown** with a reason. Every fact is marked as seen, inferred or
-  unknown. The agent details screen shows who it is and the ports it serves, and opens
-  MCP & skills, Flow and Security for that agent. You can stop just the services an agent started.
+- **Your agents.** Claude Code, Codex, Cursor, Grok Build, Copilot, Gemini CLI, Antigravity
+  CLI, Windsurf, Aider and more: folders, child tools, ports, connections, CPU, memory,
+  isolation (`host`, `seatbelt`, `container`, `microvm`, or `unknown`) and access. Memory
+  shows the process-table total plus the private, shared, compressed and virtual counters
+  the OS actually exposes, or **unknown** with a reason. Every fact is marked as seen,
+  inferred or unknown. The agent details screen shows who it is and the ports it serves,
+  and opens MCP & skills, Flow and Security for that agent. You can stop just the services
+  an agent started.
+- **Worktrees.** Git worktrees are grouped under their main repository from git metadata
+  only. Ports, agents and containers show the repo and worktree name. **Needs you** reports
+  a port claimed by two worktrees of the same repo, leftover worktree servers, and orphaned
+  MCP servers or subagents whose parent agent exited. Shared long-running MCP daemons stay
+  protected. The same list is on Home, Ports, the tray, the TUI Needs view,
+  `holdmap worktrees` and MCP `list_worktrees`.
 - **MCP servers and skills (opt-in).** How each MCP server launches and whether it's pinned
   or running, plus skills, permission rules and instruction files, and the user, project and
-  local paths those files live in (counts, sizes and times, not bodies). holdmap reads names
-  only, never values or file bodies, and never starts an MCP server.
+  local paths those files live in (counts, sizes and times, not bodies). Unpinned `npx`/`uvx`
+  launches and `:latest` image tags are flagged with who launches them. Remote servers show
+  HTTPS vs HTTP, localhost vs remote, Streamable HTTP vs legacy SSE, and auth presence from
+  header names only. holdmap reads names only, never values or file bodies, never starts an
+  MCP server, and never contacts a remote endpoint.
 - **Analyzers (opt-in).** Scan skills and MCP packages with SkillSpector, the built-in OSV.dev
   lookup, presets (Cisco Skill Scanner, OSV-Scanner, Trivy, Bandit) or any MCP server. Each one
   stays off until you approve exactly what it gets, and runs on a copy in a sandbox. Install
   pinned analyzers from the app after a consent step, follow runs in a progress dock, and
   review results by agent, folder and source path, exported as JSON, SARIF, CSV or Markdown.
   Add any MCP server in three steps: source, tools, review.
-- **Home, maps and graphs.** Home is one card per agent, with a **Needs you** list. The Agents
-  map is the spatial picture. The service graph shows clusters and connections, and agent flow
-  shows who talks to whom.
+- **Home, maps and graphs.** Home is one card per agent, with a **Needs you** list, a short
+  **What changed** timeline, and project stacks from `.holdmap.toml`. The Agents map is the
+  spatial picture. The service graph shows clusters and connections, and agent flow shows who
+  talks to whom.
 - **Menu bar and tray widgets.** Small menu-bar items on macOS like a system
   monitor's (agents, what needs you, their CPU, dev servers, a CPU line or per-agent bars) and a
   badge on every OS. A click opens a numbered panel: agents, RAM and CPU, then Ports, Network,
@@ -211,6 +224,8 @@ holdmap stop 3000               # stop it gracefully, then check the port is fre
 holdmap run -p 3000 -- npm run dev   # free 3000, then start your server on it
 holdmap agents                  # running agents and tools
 holdmap agents --capabilities   # add their MCP servers and skills (opt-in)
+holdmap worktrees               # git worktrees, collisions and leftover servers
+holdmap needs                   # the same Needs you list as Home
 holdmap                         # interactive TUI (Shift+Tab opens Agents)
 ```
 
@@ -220,11 +235,14 @@ holdmap                         # interactive TUI (Shift+Tab opens Agents)
 { "mcpServers": { "holdmap": { "command": "holdmap", "args": ["mcp"] } } }
 ```
 
-Stops over MCP always preview first and need a one-use `confirmation_id`. Protected processes
-are never stopped. See the [MCP guide](https://santoshshinde2012.github.io/holdmap/docs/mcp/).
+The server speaks MCP `2026-07-28` (`server/discover` and per-request `_meta`) and earlier
+versions. Stops over MCP always preview first and need a one-use `confirmation_id`. Protected
+processes are never stopped. See the [MCP guide](https://santoshshinde2012.github.io/holdmap/docs/mcp/)
+and [`server.json`](server.json) for the MCP Registry.
 
 **Tool annotations.** All 22 tools set `readOnlyHint`, `destructiveHint`, `idempotentHint` and
-`openWorldHint`. Only `stop_port` and `stop_agent_ports` are destructive. See
+`openWorldHint`. Only `stop_port` and `stop_agent_ports` are destructive. `list_worktrees` and
+`suggest_ports_for_worktree` are read-only. See
 [`catalog.rs`](crates/holdmap-mcp/src/catalog.rs) for the hints and
 [`schemas.rs`](crates/holdmap-mcp/src/schemas.rs) for input and output schemas.
 
@@ -304,12 +322,12 @@ scanners are on real skills.
 | Guide | What it covers |
 |---|---|
 | [Getting started](https://santoshshinde2012.github.io/holdmap/docs/) | Install, first commands and recipes |
-| [Agents, tools and apps](https://santoshshinde2012.github.io/holdmap/docs/agents/) | Agent inventory, MCP and skills, flow and recording |
-| [Analyzers](https://santoshshinde2012.github.io/holdmap/docs/analyzers/) | Opt-in scanners, presets, sandboxes and findings |
+| [Agents, tools and apps](https://santoshshinde2012.github.io/holdmap/docs/agents/) | Agent inventory, worktrees, isolation, MCP and skills, flow and recording |
+| [Analyzers](https://santoshshinde2012.github.io/holdmap/docs/analyzers/) | Opt-in scanners, presets, sandboxes, supply-chain watch and findings |
 | [Analyzers, end to end](docs/analyzers.md) | Steps to follow, a 3-minute demo and every screen |
 | [Desktop app](https://santoshshinde2012.github.io/holdmap/docs/desktop/) | Home cards, tray widgets, quick settings, capture and first open |
 | [What's new](https://santoshshinde2012.github.io/holdmap/docs/whats-new/) | Published release highlights and how to upgrade |
-| [MCP for AI agents](https://santoshshinde2012.github.io/holdmap/docs/mcp/) | Client setup, tools and stop confirmation |
+| [MCP for AI agents](https://santoshshinde2012.github.io/holdmap/docs/mcp/) | Client setup, `2026-07-28`, worktree tools and stop confirmation |
 | [Project stacks](https://santoshshinde2012.github.io/holdmap/docs/projects/) | `.holdmap.toml`, `holdmap up` and `down` |
 | [Troubleshooting](https://santoshshinde2012.github.io/holdmap/docs/troubleshooting/) | PATH, hidden ports, updates, environment variables and uninstalling |
 | [CLI reference](docs/cli.md) | Every command and flag |

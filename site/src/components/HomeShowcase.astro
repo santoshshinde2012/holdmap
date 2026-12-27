@@ -31,7 +31,7 @@ const wide = "(max-width: 1180px) calc(100vw - 40px), 1100px";
     <div class="section-head">
       <span class="eyebrow">Home</span>
       <h2 class="h2" id="home-title">Every agent, MCP server, skill and port. <span class="soft">In one view you control.</span></h2>
-      <p class="lede">Home shows what is running on this computer, what each agent is set up with, and what needs you.</p>
+      <p class="lede">Home shows what is running on this computer, which worktree holds each port, what each agent is set up with, and what needs you.</p>
       {!homePublished && <p class="note"><Icon name="Info" size={16} /> On main, not in a published release yet. Downloads stay on <a href={`${repoUrl}/releases/tag/v${version}`}>v{version}</a>.</p>}
     </div>
 
@@ -52,8 +52,8 @@ const wide = "(max-width: 1180px) calc(100vw - 40px), 1100px";
       ))}
       <ul class="facts" role="list">
         <li><strong>One card per agent.</strong> Projects, ports, MCP servers and skills, with Needs you beside them.</li>
-        <li><strong>The Agents map.</strong> The same agents, drawn once, as the spatial picture.</li>
-        <li><strong>Needs you.</strong> Open-to-network ports, conflicts and protected processes, beside the cards.</li>
+        <li><strong>Worktrees and stacks.</strong> Ports name their git worktree. What changed and `.holdmap.toml` stacks sit under the cards.</li>
+        <li><strong>Needs you.</strong> Exposed ports, worktree collisions, leftover servers, orphaned tools and unpinned MCP launches.</li>
       </ul>
     </div>
 
@@ -61,11 +61,11 @@ const wide = "(max-width: 1180px) calc(100vw - 40px), 1100px";
       <div class="card copy">
         <Icon name="Layers" size={20} />
         <h3>Each agent's capabilities</h3>
-        <p>Opt in once to see each agent's MCP servers (how they launch, pinned or not, remote host, running now), skills, built-in tools, permission rules and instruction files.</p>
+        <p>Opt in once to see each agent's MCP servers (how they launch, pinned or not, remote host, running now), skills, isolation, built-in tools, permission rules and instruction files.</p>
         <ul class="ticks">
           <li>Env and header <strong>names</strong> only, never values</li>
-          <li>Prompts, chats and file bodies are never read</li>
-          <li>MCP servers are never started or connected to</li>
+          <li>Unpinned <code>npx</code>/<code>uvx</code> and <code>:latest</code> tags list who launches them</li>
+          <li>MCP servers are never started, and remote endpoints are never contacted</li>
         </ul>
         <p class="cmds"><code>holdmap agents --capabilities</code> · MCP <code>list_agents</code> with <code>include_capabilities</code></p>
         <a class="link-arrow" href={url("docs/agents/#mcp-and-skills")}>Agents, tools and skills <Icon name="ArrowRight" size={16} /></a>

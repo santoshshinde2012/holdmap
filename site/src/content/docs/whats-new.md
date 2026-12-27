@@ -1,12 +1,29 @@
 ---
 title: What's new
-description: "What's new in holdmap 0.15.0: skill quality you can edit, with trust and findings kept beside it."
+description: "What's new in holdmap 0.15.0, plus worktrees, isolation and MCP posture now on main."
 order: 1.5
 ---
 
 The [changelog](https://github.com/santoshshinde2012/holdmap/blob/main/CHANGELOG.md) records
 every change, and [releases](https://github.com/santoshshinde2012/holdmap/releases) has the
 notes for each version.
+
+## On main
+
+These changes are on `main` and are not in a published installer yet. Downloads stay on the
+latest published release.
+
+- **Worktrees.** Git worktrees group under their main repository. Ports, agents and containers
+  show the repo and worktree. Needs you reports collisions and leftover worktree servers.
+  `holdmap worktrees`, the TUI, Home, Ports, the tray and MCP `list_worktrees` share that list.
+- **Orphaned agent children.** Leftover MCP servers, subagents and sessions whose parent agent
+  exited are listed with RAM and CPU. Shared long-running MCP daemons stay protected. Cleanup
+  still uses the reviewed stop plan.
+- **Agents and configs.** Antigravity CLI, Grok Build, OpenCode local HTTP ports, Copilot
+  project `.copilot/mcp-config.json`, and Claude `OTEL_LOG_TOOL_NAMES` setup snippets.
+- **MCP posture.** Unpinned `npx`/`uvx` and `:latest` tags, remote HTTPS/HTTP and transport
+  notes, isolation (`host`, `seatbelt`, `container`, `microvm`, or `unknown`), protocol
+  `2026-07-28`, `suggest_ports_for_worktree` and [`server.json`](https://github.com/santoshshinde2012/holdmap/blob/main/server.json).
 
 ## 0.15.0
 

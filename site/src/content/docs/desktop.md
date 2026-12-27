@@ -1,6 +1,6 @@
 ---
 title: Desktop app
-description: "Use the holdmap desktop app: Home, maps, PNG snapshots and screen recording, with local saves and reviewed service stops on macOS, Windows and Linux."
+description: "Use the holdmap desktop app: Home, worktrees, maps, PNG snapshots and screen recording, with local saves and reviewed service stops."
 order: 6
 ---
 
@@ -17,11 +17,16 @@ Release-by-release changes are in [What's new](../whats-new/) and the
 
 **Home** shows agents, listening ports, dev servers, exposed listeners and running MCP servers
 as **Cards**. Each card lists that agent's projects, ports, MCP servers and skills. **Needs you**
-lists agents on all interfaces, leftover or long-running dev servers, rising RAM, changed skills or MCP configs, root or elevated access, risky safety settings, unpinned MCP
-servers and exposed dev servers. Click a port chip for **Details** or **Stop…**; every **Stop…**
-opens the stop plan first. Select an agent once to highlight it; open it to land on Agents.
-Counts read **…** until the first scan. The spatial picture of the same agents is the Agents map.
-Selecting an agent there shows that agent alone. Home also lists recent port, agent and skill-trust changes, and project stacks from `.holdmap.toml` with a reviewed Start, Stop or Restart.
+lists agents on all interfaces, leftover or long-running dev servers, rising RAM, changed skills
+or MCP configs, root or elevated access, risky safety settings, unpinned MCP servers, exposed
+dev servers, worktree port collisions, leftover worktree servers, orphaned agent children,
+unpinned `npx`/`uvx` or `:latest` launches, and remote MCP posture notes. Click a port chip for
+**Details** or **Stop…**; every **Stop…** opens the stop plan first. Select an agent once to
+highlight it; open it to land on Agents. Counts read **…** until the first scan. The spatial
+picture of the same agents is the Agents map. Selecting an agent there shows that agent alone.
+Home also lists recent port, agent and skill-trust changes, and project stacks from
+`.holdmap.toml` with a reviewed Start, Stop or Restart. Ports show the git worktree when
+metadata confirms one.
 
 Every panel on Home folds away and comes back, and Home remembers how you left it: the summary
 (the chevron at the left of the header), the side column (the panel button at the right of the

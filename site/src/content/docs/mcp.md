@@ -1,6 +1,6 @@
 ---
 title: MCP for AI agents
-description: Connect coding assistants to holdmap over MCP for ports, agent inventory, observed relationships and reviewed service stops.
+description: Connect coding assistants to holdmap over MCP 2026-07-28 for ports, worktrees, agent inventory and reviewed service stops.
 order: 4
 ---
 
@@ -37,10 +37,12 @@ After connecting, the server advertises its tools, a guide resource and three wo
 Prompt and resource menus depend on the client; clients exposing tools alone can use the same
 workflows below. Holdmap observes the machine where the server runs.
 
-The server negotiates MCP `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Older
-negotiated versions keep their compatible discovery and result shapes; newer clients receive
-structured tool results alongside readable text. Always follow the schemas your installed
-server advertises.
+The server negotiates MCP `2026-07-28` (`server/discover` and per-request `_meta`),
+`2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Older negotiated versions keep their
+compatible discovery and result shapes; newer clients receive structured tool results alongside
+readable text. Always follow the schemas your installed server advertises.
+[`server.json`](https://github.com/santoshshinde2012/holdmap/blob/main/server.json) describes
+the server for the official MCP Registry.
 
 ## Tools
 
@@ -102,7 +104,7 @@ acts:
 
 | Tools | `readOnlyHint` | `destructiveHint` | `idempotentHint` | `openWorldHint` |
 |---|---|---|---|---|
-| The 14 read and plan tools (every tool except the two below) | `true` | `false` | `true` | `false` |
+| The 20 read and plan tools (every tool except the two below) | `true` | `false` | `true` | `false` |
 | `stop_port`, `stop_agent_ports` | `false` | `true` | `false` | `false` |
 
 The hints sit next to each tool's name and description in
@@ -110,7 +112,7 @@ The hints sit next to each tool's name and description in
 Input and output schemas live in
 [`crates/holdmap-mcp/src/schemas.rs`](https://github.com/santoshshinde2012/holdmap/blob/main/crates/holdmap-mcp/src/schemas.rs),
 so a field's description is never read as a tool's description. A test checks that each of
-the 16 entries has one description and all four hints.
+the 22 entries has one description and all four hints.
 
 ## Discover workflows
 

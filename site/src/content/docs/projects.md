@@ -6,7 +6,8 @@ order: 3
 
 A `.holdmap.toml` at the root of a project names its services, their ports and how to start them.
 Then `holdmap up` starts them in dependency order, `holdmap status` shows them and `holdmap down`
-stops them, dependents first.
+stops them, dependents first. The same stacks appear on desktop Home and the tray, with a
+reviewed Start, Stop or Restart plan.
 
 ## Write one
 

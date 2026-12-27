@@ -60,7 +60,7 @@ const widths = (w: number) => [w, w * 2, w * 3];
       <li class="card span-2">
         <div class="copy">
           <h3>Project and branch aware</h3>
-          <p>The project, git branch and framework (Next.js, Vite, Django, Postgres…) or the Docker, Podman or OrbStack container behind each port, with real memory for the whole app.</p>
+          <p>The project, git branch, worktree and framework (Next.js, Vite, Django, Postgres…) or the Docker, Podman or OrbStack container behind each port, with real memory for the whole app.</p>
         </div>
         <div class="visual bleed short">{["dark", "light"].map((t) => (
           <Picture src={shots.rows[t as "dark"]} formats={["avif"]} fallbackFormat="webp" widths={widths(shots.rows.w)} sizes={`${shots.rows.w}px`} alt={shots.rows.alt} loading="lazy" style={`width:${shots.rows.w}px`} pictureAttributes={{ class: `only-${t}` }} />
@@ -88,7 +88,7 @@ const widths = (w: number) => [w, w * 2, w * 3];
       <li class="card span-3 split agents">
         <div class="copy">
           <h3>Computer → Footprint → Project</h3>
-          <p>Zoom from this computer and its agents to their folders, tools, ports and a single source tree. The agent details screen shows who it is, its resources and the ports it serves, and opens MCP &amp; skills, Flow and Security for that agent. A skill or MCP server opens in a sidebar. Reveal a folder, open it in your editor, or stop only the services an agent started.</p>
+          <p>Zoom from this computer and its agents to their folders, tools, ports and a single source tree. Agent details show isolation (`host`, `seatbelt`, `container`, `microvm` or `unknown`), the worktree, resources and ports, and open MCP &amp; skills, Flow and Security for that agent. Reveal a folder, open it in your editor, or stop only the services an agent started.</p>
           <p class="source-note">The capability explorer leads with declared skill purposes in Explore, retains source relationships in Map, and shows exact observed definitions in Compare. File presence does not prove loading, approval or use.</p>
           <a class="link-arrow" href={url("docs/agents/#desktop-and-tui")}>Explore the agent map <Icon name="ArrowRight" size={16} /></a>
           <a class="link-arrow" href={url("docs/agents/#mcp-and-skills")}>MCP and skills explorer <Icon name="ArrowRight" size={16} /></a>
@@ -131,7 +131,7 @@ const widths = (w: number) => [w, w * 2, w * 3];
       <li class="card">
         <div class="copy">
           <h3>MCP for AI agents</h3>
-          <p>Claude, Cursor and VS Code can list ports, inspect agents and tools, find a free port and stop their own services. Stops require a reviewed, one-use confirmation. Protected targets are refused.</p>
+          <p>Claude, Cursor and VS Code can list ports, worktrees, agents and tools, find a free port and stop their own services. The server speaks MCP 2026-07-28. Stops require a reviewed, one-use confirmation. Protected targets are refused.</p>
         </div>
         <pre class="snippet term" tabindex="0" aria-label="Example MCP tools/call parameters"><span class="d">{"// tools/call parameters"}</span>
 {"{"} <span class="c">"name"</span>: <span class="g">"list_agents"</span>, <span class="c">"arguments"</span>: {"{}"} {"}"}
