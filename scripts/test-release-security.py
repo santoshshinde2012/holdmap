@@ -1105,13 +1105,8 @@ class WorkflowCostTests(unittest.TestCase):
         self.assertIn("types: [opened, synchronize, reopened, labeled]", workflow)
         self.assertNotIn("timeout-minutes: 60", workflow)
 
-    def test_codeql_runs_on_main_and_manual_dispatch_only(self):
-        workflow = (ROOT / ".github/workflows/codeql.yml").read_text()
-        self.assertIn("branches: [main]", workflow)
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("pull_request:", workflow)
-        self.assertNotIn("schedule:", workflow)
-        self.assertIn("analyze-swift:", workflow)
+    def test_removed_codeql_workflow_stays_absent(self):
+        self.assertFalse((ROOT / ".github/workflows/codeql.yml").exists())
 
     def test_ci_cancels_superseded_pull_requests_and_detects_changed_areas(self):
         workflow = (ROOT / ".github/workflows/ci.yml").read_text()
@@ -1122,9 +1117,7 @@ class WorkflowCostTests(unittest.TestCase):
         self.assertNotIn("cancel-in-progress: true", workflow)
 
     def test_dependency_audit_has_no_daily_schedule(self):
-        workflow = (ROOT / ".github/workflows/security.yml").read_text()
-        self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("schedule:", workflow)
+        self.assertFalse((ROOT / ".github/workflows/security.yml").exists())
         self.assertFalse((ROOT / ".github/dependabot.yml").exists())
         self.assertFalse((ROOT / ".github/workflows/release-please.yml").exists())
 
