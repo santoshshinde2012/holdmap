@@ -51,6 +51,7 @@ All notable changes to holdmap are documented here. The project follows
 
 ### Fixed
 
+- macOS desktop tests compile the menu-bar preview again after `AgentRow` gained `cpu_unknown`.
 - Home Needs you actions keep their visible labels in the accessible name, the empty Agents
   limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
 - Release-security tests no longer require the removed `codeql.yml` and `security.yml` workflows.
