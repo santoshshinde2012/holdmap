@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-exclude = ["vendor/glib", "vendor/global-hotkey"]
+exclude = ["vendor/glib", "vendor/global-hotkey", "vendor/tauri-plugin-notification"]
 members = [
   "crates/holdmap-core",
   "crates/holdmap-cli",
@@ -67,3 +67,5 @@ inherits = "release"
 glib = { path = "vendor/glib" }
 # Check X11 key releases and propagate a failed shortcut worker before reporting success.
 global-hotkey = { path = "vendor/global-hotkey" }
+# Linux notifications still ship on zbus 5; keep the published 2.8.1 API on patched zbus 6.9.
+tauri-plugin-notification = { path = "vendor/tauri-plugin-notification" }

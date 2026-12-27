@@ -17,7 +17,7 @@ default = ["osv-http", "keychain", "mcp-runner", "mcp-http"]
 osv-http = ["dep:ureq"]
 # API keys for analyzers in the OS keychain (macOS Keychain, Windows Credential Manager,
 # Secret Service on Linux). Without it holdmap can't store keys and runs analyzers without them.
-keychain = ["dep:keyring"]
+keychain = ["dep:keyring-core", "dep:apple-native-keyring-store", "dep:windows-native-keyring-store", "dep:zbus-secret-service-keyring-store"]
 # Run user-registered local MCP analyzers (started over stdio only for a run). Without it
 # holdmap reports MCP analyzers unavailable.
 mcp-runner = ["dep:rmcp", "dep:tokio"]
@@ -41,10 +41,21 @@ sse-stream = { version = "0.2.4", optional = true }
 futures = { version = "0.3", default-features = false, features = ["std"], optional = true }
 bytes = { version = "1", optional = true }
 ureq = { version = "3.4", default-features = false, features = ["rustls"], optional = true }
-keyring = { version = "3.6", default-features = false, features = ["apple-native", "windows-native", "async-secret-service", "async-io", "crypto-rust"], optional = true }
+# keyring 4's facade still selects Secret Service store 1 / zbus 5 on Linux. Link the
+# keyring 4 credential stores directly and use store 2, which talks to patched zbus 6.
+keyring-core = { version = "1", optional = true }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1", optional = true, features = ["keychain"] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-native-keyring-store = { version = "1", optional = true }
+
+[target.'cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2", default-features = true, features = ["crypto-rust"], optional = true }
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_JobObjects"] }

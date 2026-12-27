@@ -205,6 +205,12 @@ Windows-only ZIP 4 dependency and allowing the three previous RustSec exceptions
 removed. `deny.toml` also rejects ZIP versions older than 9.0.5 so GitHub's ZIP parser
 advisories are enforced even before they are added to RustSec.
 
+Analyzer secrets use the keyring 4 credential stores. Linux talks to Secret Service
+through store 2 and `zbus` 6.9, because keyring 4.2 still selects the unpatched zbus 5
+client. Desktop notifications keep the published Tauri plugin API through a
+[verified local backport](vendor/README.md) of the same patched `zbus` release.
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724) is not ignored.
+
 ## Verification and limits
 
 [CI](.github/workflows/ci.yml) runs Rust regressions on macOS, Linux and Windows, Linux desktop

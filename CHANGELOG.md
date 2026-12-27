@@ -17,7 +17,6 @@ All notable changes to holdmap are documented here. The project follows
   daemons, high-risk loopback control ports, shell-wrapped MCP launches and shadowed MCP names.
 - The built-in Unicode smuggling check is off until approved. It scans staged instruction
   files and reports path, line, character class and count only.
-
 - Git worktrees are grouped under their main repository from git metadata only. Ports, agents
   and containers show the main repo and worktree name. Needs you reports a port claimed by two
   worktrees of the same repo, and leftover servers whose worktree agent has exited. The same
@@ -37,6 +36,13 @@ All notable changes to holdmap are documented here. The project follows
 - Each agent shows its isolation boundary: host, seatbelt, container, microvm, or unknown.
 - The MCP server supports protocol `2026-07-28` (`server/discover` and per-request `_meta`)
   alongside earlier versions. `server.json` describes the server for the MCP Registry.
+
+### Security
+
+- Analyzer secrets now use the keyring 4 credential stores. Linux Secret Service uses
+  store 2 and `zbus` 6.9. Desktop notifications keep the published plugin API through a
+  local backport that replaces the unpatched `zbus` 5 client. `deny.toml` still has no
+  advisory exceptions.
 
 ### Changed
 

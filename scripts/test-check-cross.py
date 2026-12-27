@@ -26,10 +26,11 @@ class CrossCheckTests(unittest.TestCase):
             '[workspace]\nmembers = []\n[patch.crates-io]\n'
             'glib = { path = "vendor/glib" }\n'
             'global-hotkey = { path = "vendor/global-hotkey" }\n'
+            'tauri-plugin-notification = { path = "vendor/tauri-plugin-notification" }\n'
         )
         (self.source / "Cargo.lock").write_text("original lockfile\n")
         (self.source / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "stable"\n')
-        for directory in ["crates/holdmap-core/src", "vendor/glib", "vendor/global-hotkey", "apps/desktop/src-tauri"]:
+        for directory in ["crates/holdmap-core/src", "vendor/glib", "vendor/global-hotkey", "vendor/tauri-plugin-notification", "apps/desktop/src-tauri"]:
             (self.source / directory).mkdir(parents=True)
         (self.source / "crates/holdmap-core/src/lib.rs").write_text("// uncommitted source\n")
         self.netstat = self.root / "netstat2-0.11.0"
@@ -47,7 +48,7 @@ args = sys.argv[1:]
 with pathlib.Path(os.environ["HOLDMAP_TEST_CALLS"]).open("a") as log:
     log.write(json.dumps({"cwd": str(root), "args": args}) + "\\n")
 manifest = tomllib.loads((root / "Cargo.toml").read_text())
-assert set(manifest["patch"]["crates-io"]) == {"glib", "global-hotkey"}
+assert set(manifest["patch"]["crates-io"]) == {"glib", "global-hotkey", "tauri-plugin-notification"}
 assert (root / "crates/holdmap-core/src/lib.rs").read_text() == "// uncommitted source\\n"
 if args[0] == "metadata":
     print(json.dumps({"packages": [{"name": "netstat2", "manifest_path": os.environ["HOLDMAP_TEST_NETSTAT"]}]}))

@@ -97,6 +97,7 @@ python3 scripts/check-native-screen-recording.py # macOS: native H.264/GIF/PNG w
 actionlint
 python3 scripts/verify-vendored-glib.py       # source backport, lockfile and GTK/Linux test resolution
 python3 scripts/verify-vendored-global-hotkey.py # X11 fixes, original archive and shortcut dependency resolution
+python3 scripts/verify-vendored-notification.py # Linux zbus 6.9 backport, original archive and desktop resolution
 cargo deny --all-features check
 (cd apps/desktop && npm audit)
 (cd site && npm audit)
@@ -225,6 +226,13 @@ xvfb-run -a env HOLDMAP_X11_TEST=1 cargo test -p holdmap-desktop --locked --test
 These tests require the explicit guard so ordinary workspace tests do not reserve keys on a
 developer's display. Remove this override and its verification together when a compatible
 upstream release includes these fixes.
+
+The desktop also uses an audited [tauri-plugin-notification 2.8.1 Linux
+backport](vendor/README.md) so notifications talk to patched `zbus` 6.9. The published
+plugin still depends on `zbus` 5, and [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)
+is fixed only in 6.9.0. Run `python3 scripts/verify-vendored-notification.py` after
+dependency changes. Remove the override when a compatible upstream release uses
+`zbus` 6.9 or later.
 
 ## Brand assets and screenshots
 

@@ -24,7 +24,7 @@ holdmap-analyzers = { workspace = true, features = ["osv-http", "keychain", "mcp
 serde.workspace = true
 serde_json.workspace = true
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-notification = "2"
+tauri-plugin-notification = { path = "../../../vendor/tauri-plugin-notification" }
 tauri-plugin-dialog = "2"
 tempfile.workspace = true
 uuid = { version = "1", features = ["v4"] }

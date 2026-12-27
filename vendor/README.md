@@ -157,3 +157,31 @@ It is installed under the name `deepmerge`: `apps/desktop/package.json` lists
 `src/lib/deepmerge-vendor.test.ts` pins the behaviour the plugin relies on and the poisoning
 cases. Remove the override and this folder once a fixed `deepmerge` is published or the plugin
 stops depending on it.
+
+## Notification plugin zbus 6 backport
+
+`tauri-plugin-notification/` retains the published **2.8.1** package, version and dual
+Apache-2.0/MIT licenses. The published crate still depends on `zbus` 5 on Linux and the
+BSDs, and `notify-rust` 4.18. [RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724)
+is fixed only in `zbus` 6.9.0. No later 2.x plugin release has moved to that client.
+
+The local backport follows the unmerged upstream
+[pull request 3792](https://github.com/tauri-apps/plugins-workspace/pull/3792): Linux
+notifications use `zbus` 6.9 and `notify-rust` 4.19, and the plugin drives the async
+D-Bus API because zbus 6 removed the blocking client. macOS, Windows, Android and iOS
+sources stay byte-identical to the published archive. The crate version is unchanged.
+
+The original package is from commit `8c588be430d803019702f401e80b7cd5f1949aea`.
+Its [published archive](https://static.crates.io/crates/tauri-plugin-notification/tauri-plugin-notification-2.8.1.crate)
+has SHA-256 `14a226bfb8189ec4ab2c1936e66330ad06c44d9f6c54a674338208491dee177f`,
+which matches the previous Cargo.lock checksum.
+[tauri-plugin-notification-provenance.json](tauri-plugin-notification-provenance.json)
+records every original file hash and the patched file hashes.
+[tauri-plugin-notification-zbus6.patch](tauri-plugin-notification-zbus6.patch) contains
+the exact reviewed diff.
+
+Run `python3 scripts/verify-vendored-notification.py` from the repository. It verifies
+the complete file set and hashes, reverses the reviewed patch back to the published
+sources, and checks that the lockfile and desktop crate consume the same local package
+and only `zbus` 6.9 or later. Remove the override when a compatible upstream release
+depends on patched `zbus`.
