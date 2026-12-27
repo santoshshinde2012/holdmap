@@ -1,0 +1,19 @@
+# Built-in: scan staged skill and instruction files for Unicode smuggling.
+schema = 1
+id = "holdmap.unicode"
+name = "Unicode smuggling check"
+publisher = "holdmap"
+homepage = "https://github.com/santoshshinde2012/holdmap"
+license = "Apache-2.0"
+summary = "Looks for Unicode Tag, bidi and zero-width smuggling in staged skill and instruction files. Reports path, line, class and count only."
+
+[runner]
+kind = "builtin"
+per_subject = "skill"
+timeout_secs = 30
+
+[permissions]
+read = ["{subject.dir}"]
+
+[output]
+format = "holdmap-json"

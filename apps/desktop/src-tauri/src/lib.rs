@@ -370,6 +370,42 @@ mod security_tests {
     }
 
     #[test]
+    fn every_registered_command_passes_the_trusted_main_webview_gate() {
+        let src = include_str!("lib.rs");
+        let production = src.split("#[cfg(test)]").next().expect("production source");
+        assert!(
+            production.contains("invoke_handler(local_window::guard(tauri::generate_handler!["),
+            "first-party commands must pass the shared trusted-main-webview gate"
+        );
+        let start = production
+            .find("tauri::generate_handler![")
+            .expect("generate_handler");
+        let rest = &production[start..];
+        let end = rest.find("]))").expect("handler list");
+        let list = &rest[..end];
+        for command in [
+            "commands::scan",
+            "commands::agents",
+            "commands::plan",
+            "commands::stop",
+            "needs::needs",
+            "changes::list_changes",
+            "stacks::stacks",
+            "analyzers::analyzer_run",
+            "activity::start_activity",
+            "power::shutdown_machine",
+            "scheduler::schedule_stops",
+            "update::install_update",
+        ] {
+            assert!(list.contains(command), "{command} is not registered");
+        }
+        assert!(
+            !production.contains("invoke_handler(tauri::generate_handler!["),
+            "an unguarded first-party handler would bypass the webview gate"
+        );
+    }
+
+    #[test]
     fn the_info_plist_explains_folder_access() {
         let plist = include_str!("../Info.plist");
         for key in [

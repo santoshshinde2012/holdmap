@@ -26,6 +26,7 @@ Analyzers are new in 0.10.0.
 | --- | --- | --- |
 | **SkillSpector** (NVIDIA; install it from holdmap or yourself) | Skills, statically, for prompt injection, exfiltration, dangerous code and vulnerable dependencies. Runs with `--no-llm`. | `api.osv.dev` for dependency lookups |
 | **OSV lookup** (built in) | Pinned npm and PyPI packages your MCP servers launch, against OSV.dev. Unpinned ones are listed as skipped. | `api.osv.dev`: ecosystem, name and version only |
+| **Unicode check** (built in) | Staged skill and instruction files, for Unicode Tag, bidi and zero-width smuggling. Findings keep path, line, class and count. | None |
 | **Presets** (Cisco, Google, Aqua Security, PyCQA; install from holdmap or yourself) | One click adds a ready-made manifest for a well-known local scanner. See [Presets](#presets). | Only OSV-Scanner: `api.osv.dev` |
 | **Your own** | A local command-line or MCP scanner you register from a manifest. | Only what its manifest declares |
 
@@ -174,11 +175,12 @@ holdmap but are not part of the signed catalog.
 
 A skill could ship a scanner's own settings to switch checks off or hide its findings. Every
 analyzer, presets and your own, runs on a copy that leaves these files out, at any depth and in
-any letter case: `.bandit`, `osv-scanner.toml`, `.trivyignore`, `.trivyignore.yaml`,
-`trivy.yaml`, `trivy-secret.yaml`, `.gitleaks.toml`, `.gitleaksignore`, `.semgrepignore`,
-`.secrets.baseline`, `.snyk` and `.skillspector-baseline.yaml`. The run notes how many were left
-out. The Bandit and OSV-Scanner presets also point their settings option at an empty file, so
-nothing else is read either.
+any letter case: `.bandit`, `bandit.yaml`, `.bandit.yml`, `osv-scanner.toml`, `.trivyignore`,
+`.trivyignore.yaml`, `.trivyignore.yml`, `trivy.yaml`, `trivy-secret.yaml`, `.gitleaks.toml`,
+`.gitleaksignore`, `.semgrepignore`, `.secrets.baseline`, `.snyk` and
+`.skillspector-baseline.yaml`. Symlinks, junctions and `.git` are left out too. The run notes
+how many were left out. The Bandit and OSV-Scanner presets also point their settings option at
+an empty file, so nothing else is read either.
 
 ## Your own analyzers
 

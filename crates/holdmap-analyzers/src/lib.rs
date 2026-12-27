@@ -7,6 +7,7 @@
 //! reduced to capped, secret-masked findings. holdmap never starts MCP servers on its own: an
 //! MCP analyzer the user registered starts its server only for a run the user started.
 
+pub mod builtin;
 pub mod catalog;
 pub mod cli_runner;
 pub mod consent;
@@ -34,6 +35,7 @@ pub mod secrets;
 pub mod service;
 pub mod store;
 pub mod trust;
+pub mod unicode;
 
 pub use consent::{
     ConsentStore, Grant, MemoryStore, ResultStore, Review, ReviewStore, SecretIndex,

@@ -25,6 +25,7 @@ pub use skill_file::{load_skill, SkillLoad};
 mod instructions;
 mod launch;
 mod policy;
+mod posture;
 pub(crate) mod reader;
 mod registry;
 mod runtime;
@@ -33,6 +34,7 @@ pub use builtin::builtin_tools;
 pub use instructions::{InstructionFile, InstructionKind};
 pub use launch::{McpLaunch, McpRunner};
 pub use policy::{ConfigSetting, RuleDecision, ToolRule};
+pub use posture::PostureSignal;
 pub use runtime::{match_running, McpRunState, McpRuntime};
 
 /// Distinct agent contexts inspected per report; further contexts remain unknown.
@@ -158,6 +160,10 @@ pub struct McpServerCapability {
     /// Auth field names observed in config (never values).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub auth_fields: Vec<String>,
+    /// Shell-wrapped or download-and-exec launch, when the command shape is risky.
+    /// The command body is never retained.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub launch_risk: Option<String>,
 }
 
 /// Configured launch details of one server, already reduced to exportable metadata.
@@ -170,6 +176,7 @@ struct ServerDetails {
     header_names: Vec<String>,
     remote_scheme: Option<crate::inventory::RemoteScheme>,
     auth_fields: Vec<String>,
+    launch_risk: Option<String>,
 }
 
 /// A skill file found in a supported directory; only bounded frontmatter metadata is retained.
@@ -211,6 +218,9 @@ pub struct AgentCapabilities {
     pub tool_rules: Vec<ToolRule>,
     /// Allowlisted safety settings with documented values.
     pub settings: Vec<ConfigSetting>,
+    /// Repo-scoped hooks, auto-approve and endpoint-override signals. Names and counts only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub posture: Vec<PostureSignal>,
     /// Documented built-in tools for the product; not observed.
     pub builtin_tools: Vec<String>,
     /// Additional observed definitions omitted by the display bound, not an unknown total.
@@ -233,6 +243,7 @@ impl Default for AgentCapabilities {
             instructions: Vec::new(),
             tool_rules: Vec::new(),
             settings: Vec::new(),
+            posture: Vec::new(),
             builtin_tools: Vec::new(),
             more_mcp_servers: 0,
             more_skills: 0,
@@ -416,6 +427,7 @@ impl CapabilityDiscovery for HomeCapabilities {
         let homes = self.homes(platform);
         inventory.read_registry(&homes);
         inventory.read_plugin_mcp();
+        inventory.posture_projects();
         for name in [
             "CODEX_HOME",
             "CLAUDE_CONFIG_DIR",
@@ -698,6 +710,7 @@ impl Inventory<'_> {
                 if let Some(servers) = servers {
                     self.json_servers(servers, path, scope, project, format);
                 }
+                self.inspect_posture(&value, scope, path);
                 if self.product == "gemini" {
                     self.json_policy(&value, scope, path);
                 }
@@ -824,6 +837,9 @@ impl Inventory<'_> {
                 )
             }),
             auth_fields: details.auth_fields,
+            launch_risk: details
+                .launch_risk
+                .filter(|_| transport == McpTransport::Stdio),
         });
     }
 
@@ -955,6 +971,7 @@ fn json_details(entry: &serde_json::Map<String, serde_json::Value>) -> ServerDet
         header_names: launch::header_names(keys("headers")),
         remote_scheme: url.map(crate::inventory::scheme_of),
         auth_fields,
+        launch_risk: text("command").and_then(|command| launch::launch_risk(command, &args)),
     }
 }
 
@@ -1000,6 +1017,10 @@ fn toml_details(entry: &toml::Table) -> ServerDetails {
         ),
         remote_scheme: url.map(crate::inventory::scheme_of),
         auth_fields,
+        launch_risk: entry
+            .get("command")
+            .and_then(toml::Value::as_str)
+            .and_then(|command| launch::launch_risk(command, &args)),
     }
 }
 

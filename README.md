@@ -71,9 +71,10 @@
   launches and `:latest` image tags are flagged with who launches them. Remote servers show
   HTTPS vs HTTP, localhost vs remote, Streamable HTTP vs legacy SSE, and auth presence from
   header names only. holdmap reads names only, never values or file bodies, never starts an
-  MCP server, and never contacts a remote endpoint.
+  MCP server, and never contacts a remote endpoint. Needs you also flags repo-scoped hooks,
+  project MCP auto-approval, exposed local AI daemons and shell-wrapped MCP launches.
 - **Analyzers (opt-in).** Scan skills and MCP packages with SkillSpector, the built-in OSV.dev
-  lookup, presets (Cisco Skill Scanner, OSV-Scanner, Trivy, Bandit) or any MCP server. Each one
+  lookup and Unicode check, presets (Cisco Skill Scanner, OSV-Scanner, Trivy, Bandit) or any MCP server. Each one
   stays off until you approve exactly what it gets, and runs on a copy in a sandbox. Install
   pinned analyzers from the app after a consent step, follow runs in a progress dock, and
   review results by agent, folder and source path, exported as JSON, SARIF, CSV or Markdown.

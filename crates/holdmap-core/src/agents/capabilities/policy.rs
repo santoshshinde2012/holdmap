@@ -81,6 +81,7 @@ impl Inventory<'_> {
         }
         if let Some(value) = self.read_json(path) {
             self.json_policy(&value, scope, path);
+            self.inspect_posture(&value, scope, path);
         }
     }
 

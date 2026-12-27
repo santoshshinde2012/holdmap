@@ -13,7 +13,7 @@ describe("analyzer presets in the browser demo", () => {
 
   it("pass the demo's manifest checks and never start MCP servers", () => {
     for (const src of PRESET_SOURCES) {
-      const m = readManifest(src, ["nvidia.skillspector", "holdmap.osv"]);
+      const m = readManifest(src, ["nvidia.skillspector", "holdmap.osv", "holdmap.unicode"]);
       expect(m.kind).toBe("cli");
       expect(m.network.length > 0).toBe(m.sends.length > 0);
     }

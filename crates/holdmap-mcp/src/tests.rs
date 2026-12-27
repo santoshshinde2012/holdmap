@@ -1210,3 +1210,44 @@ fn configured_agents_that_are_not_running_are_listed_and_filtered() {
     let (_, other) = agents_result(report, &json!({"agent": "shop-web"}));
     assert!(other.get("configured").is_none());
 }
+
+#[test]
+fn worktree_tools_reject_malformed_inputs_and_never_return_file_bodies() {
+    let listed = call(
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_worktrees","arguments":{}}}),
+    );
+    assert_eq!(listed["result"]["isError"], false);
+    let text = listed["result"]["structuredContent"].to_string();
+    assert!(!text.contains("BEGIN "), "{text}");
+    assert!(!text.to_ascii_lowercase().contains("api_key"), "{text}");
+    for arguments in [
+        json!({}),
+        json!({"worktree": ""}),
+        json!({"worktree": "../etc/passwd"}),
+        json!({"worktree": "ok", "count": 0}),
+        json!({"worktree": "ok", "near": 0}),
+        json!({"worktree": "x".repeat(513)}),
+        json!({"worktree": "ok", "extra": true}),
+    ] {
+        let response = call(
+            json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"suggest_ports_for_worktree","arguments": arguments}}),
+        );
+        assert_eq!(response["result"]["isError"], true, "{arguments}");
+    }
+    let extra = call(
+        json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"list_worktrees","arguments":{"path":"/tmp"}}}),
+    );
+    assert_eq!(extra["result"]["isError"], true);
+}
+
+#[test]
+fn discover_and_meta_reject_malformed_protocol_fields() {
+    let bad_meta = call(
+        json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_worktrees","arguments":{},"_meta":[]}}),
+    );
+    assert!(bad_meta.get("error").is_some() || bad_meta["result"]["isError"] == true);
+    let discovered = call(json!({"jsonrpc":"2.0","id":2,"method":"server/discover","params":{}}));
+    assert!(discovered["result"]["supportedVersions"].is_array());
+    let dumped = discovered.to_string();
+    assert!(!dumped.contains("BEGIN "));
+}

@@ -23,7 +23,7 @@ use crate::manifest::{
     SUBJECT_DIR,
 };
 use crate::mcp_runner::McpAnalyzerRunner;
-use crate::osv::{request_bodies, OsvParser, OsvRunner};
+use crate::osv::{request_bodies, OsvParser};
 use crate::parse::{for_format, OutputParser, Parsed};
 use crate::probe::{BinaryProbe, SystemProbe};
 use crate::runner::{
@@ -365,13 +365,13 @@ impl AnalyzerService {
         let level = sandbox.level();
         let (active, accepted) =
             crate::catalog::load_active(stores.catalog.as_ref(), crate::catalog::PUBLIC_KEY);
-        let manifests = active.manifests.clone();
+        let manifests = crate::catalog::with_first_party(active.manifests.clone());
         let mut service = Self::with_parts(
             manifests,
             stores,
             Box::new(SystemProbe::from_env()),
             Box::new(CliRunner::new(sandbox)),
-            Box::new(OsvRunner::with_default_transport()),
+            Box::new(crate::builtin::BuiltinRouter::production()),
         )
         .with_sandbox_level(level)
         .with_mcp_runner(Box::new(
@@ -894,7 +894,9 @@ impl AnalyzerService {
                     }))
                     .collect()
             },
-            sandbox: if builtin {
+            sandbox: if builtin && m.id == "holdmap.unicode" {
+                "Runs inside holdmap on a staged copy of each skill or instruction folder. Nothing is sent.".into()
+            } else if builtin {
                 "Runs inside holdmap. Only the exact request shown here is sent.".into()
             } else if let Some(e) = m.endpoint() {
                 if e.loopback {

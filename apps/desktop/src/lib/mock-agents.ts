@@ -157,7 +157,7 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
       inspected: true,
       mcp_servers: [
         { id: "cursor:user:github", name: "github", scope: "user", source_path: "/Users/dev/.cursor/mcp.json", project_path: null, transport: "http", enabled: true, evidence: "observed", remote_host: "api.githubcopilot.com", remote_scheme: "https", header_names: ["Authorization"], env_names: [], runtime: { state: "unknown", pids: [] } },
-        { id: "cursor:project:filesystem", name: "filesystem", scope: "project", source_path: `${shopWeb.root}/.cursor/mcp.json`, project_path: shopWeb.root, transport: "stdio", enabled: true, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-filesystem", pinned: false }, env_names: [], header_names: [], runtime: { state: "running", pids: [52070] } },
+        { id: "cursor:project:filesystem", name: "filesystem", scope: "project", source_path: `${shopWeb.root}/.cursor/mcp.json`, project_path: shopWeb.root, transport: "stdio", enabled: true, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-filesystem", pinned: false }, env_names: [], header_names: [], runtime: { state: "running", pids: [52070] }, launch_risk: null },
         { id: "cursor:project:legacy-browser", name: "legacy-browser", scope: "project", source_path: `${shopWeb.root}/.cursor/mcp.json`, project_path: shopWeb.root, transport: "stdio", enabled: false, evidence: "observed", launch: { runner: "npx", package: "puppeteer-mcp-server@0.7.2", pinned: true }, env_names: [], header_names: [], runtime: { state: "unknown", pids: [] } },
       ],
       skills: [
@@ -195,6 +195,10 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
         { rule: "Read(./.env)", decision: "deny", scope: "project", source_path: `${shopApi.root}/.claude/settings.json` },
       ],
       settings: [{ key: "permissions.defaultMode", value: "acceptEdits", scope: "user", source_path: "/Users/dev/.claude/settings.json" }],
+      posture: [
+        { kind: "hooks", scope: "project", source_path: `${shopApi.root}/.claude/settings.json`, names: ["PreToolUse", "SessionStart"], count: 2, repo_override: true },
+        { kind: "endpoint_override", scope: "project", source_path: `${shopApi.root}/.claude/settings.json`, names: ["ANTHROPIC_BASE_URL"], count: 1, repo_override: true },
+      ],
       builtin_tools: ["Bash", "Edit", "Glob", "Grep", "MultiEdit", "NotebookEdit", "Read", "Task", "TodoWrite", "WebFetch", "WebSearch", "Write"],
       locations: places?.claudePlaces(shopApi.root) ?? [],
       more_mcp_servers: 0, more_skills: 0, limits: [],

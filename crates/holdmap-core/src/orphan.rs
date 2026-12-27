@@ -275,4 +275,58 @@ mod tests {
             .iter()
             .any(|g| g.children.iter().any(|c| c.pid == 50)));
     }
+
+    #[test]
+    fn parent_shells_and_ides_are_never_orphan_stop_candidates() {
+        let procs = [
+            proc(1, 0, "launchd", &["launchd"]),
+            proc(9, 1, "zsh", &["zsh"]),
+            proc(80, 1, "Cursor", &["Cursor"]),
+            proc(
+                40,
+                1,
+                "npx",
+                &["npx", "-y", "@modelcontextprotocol/server-github"],
+            ),
+        ]
+        .into_iter()
+        .map(|p| (p.pid, p))
+        .collect();
+        let table = ProcessTable::from_processes(procs, 999);
+        let groups = detect(&table, &AgentsReport::default(), &[]);
+        assert!(groups
+            .iter()
+            .any(|g| g.children.iter().any(|c| c.pid == 40)));
+        assert!(!groups
+            .iter()
+            .any(|g| g.children.iter().any(|c| c.pid == 9 || c.pid == 80)));
+    }
+
+    #[test]
+    fn shared_orphan_groups_do_not_recommend_a_stop() {
+        let report = AgentsReport {
+            orphans: vec![OrphanGroup {
+                id: "orphan:shared".into(),
+                session: "shared".into(),
+                memory_bytes: 1,
+                cpu_percent: 0.0,
+                shared: true,
+                shared_reason: Some("A running agent still uses this MCP server.".into()),
+                children: vec![OrphanChild {
+                    pid: 40,
+                    ppid: Some(1),
+                    name: "npx".into(),
+                    kind: "mcp_server".into(),
+                    memory_bytes: 1,
+                    cpu_percent: 0.0,
+                }],
+                entry_id: Some("tcp:6274".into()),
+            }],
+            ..AgentsReport::default()
+        };
+        let items = crate::attention::attention(None, Some(&report), vec![]);
+        assert!(items
+            .iter()
+            .all(|item| item.rule != crate::attention::RuleId::OrphanChild));
+    }
 }

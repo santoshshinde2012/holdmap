@@ -55,7 +55,7 @@ pub(crate) fn input_schema(name: &str) -> Value {
         }}),
         "list_worktrees" => json!({"type": "object", "properties": {}}),
         "suggest_ports_for_worktree" => json!({"type": "object", "properties": {
-            "worktree": {"type": "string", "minLength": 1, "description": "Worktree name or path from list_worktrees"},
+            "worktree": {"type": "string", "minLength": 1, "maxLength": 512, "description": "Worktree name or path from list_worktrees"},
             "near": {"type": "integer", "minimum": 1, "maximum": 65535},
             "count": {"type": "integer", "minimum": 1, "maximum": 16, "default": 3}
         }, "required": ["worktree"]}),

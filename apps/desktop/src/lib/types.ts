@@ -336,7 +336,9 @@ export interface AgentMcpServer {
   transport: "stdio" | "http" | "sse" | "unknown"; enabled: boolean | null; evidence: Evidence;
   launch?: McpLaunch | null; remote_host?: string | null; env_names?: string[]; header_names?: string[]; runtime?: McpRuntime;
   remote_scheme?: "https" | "http" | "unknown" | null; auth_fields?: string[];
+  launch_risk?: string | null;
 }
+export interface PostureSignal { kind: string; scope: CapabilityScope; source_path: string; names: string[]; count: number; repo_override: boolean }
 export type InstructionKind = "rule" | "command" | "prompt" | "subagent" | "memory";
 export interface InstructionFile { id: string; kind: InstructionKind; name: string; description: string | null; scope: CapabilityScope; source_path: string; evidence: Evidence }
 export interface ToolRule { rule: string; decision: "allow" | "ask" | "deny"; scope: CapabilityScope; source_path: string }
@@ -345,6 +347,7 @@ export interface AgentSkill { id: string; name: string; declared_name?: string |
 export interface AgentCapabilities {
   inspected: boolean; mcp_servers: AgentMcpServer[]; skills: AgentSkill[]; limits: string[]; more_mcp_servers: number; more_skills: number;
   instructions?: InstructionFile[]; tool_rules?: ToolRule[]; settings?: ConfigSetting[];
+  posture?: PostureSignal[];
   /** Documented built-ins for the product; not observed. */
   builtin_tools?: string[];
   /** Documented locations. Metadata only; presence is not loading. */

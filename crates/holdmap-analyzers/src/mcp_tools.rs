@@ -500,6 +500,11 @@ mod tests {
             6,
         );
         assert_ne!(a.sha256, f.sha256, "server version is pinned");
+        let mut schema_only = t("a", "y");
+        schema_only.input_schema = json!({"type": "object", "properties": {"path": {"type": "string"}, "extra": {"type": "string"}}});
+        let g = ToolSnapshot::new("srv", None, vec![schema_only, t("b", "x")], 7);
+        assert_ne!(a.sha256, g.sha256, "input schema drift is pinned");
+        assert_eq!(g.changes_since(&a), ["tool a changed (inputs)"]);
     }
 
     #[test]

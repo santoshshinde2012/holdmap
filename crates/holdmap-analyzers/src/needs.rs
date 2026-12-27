@@ -74,6 +74,7 @@ pub fn analyzer_name(id: &str) -> &str {
     match id {
         "nvidia.skillspector" => "SkillSpector",
         "holdmap.osv" => "OSV lookup",
+        "holdmap.unicode" => "Unicode check",
         other => other,
     }
 }

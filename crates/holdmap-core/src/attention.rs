@@ -43,6 +43,12 @@ pub enum RuleId {
     SupplyChain,
     /// Remote MCP endpoint posture (plain HTTP, legacy SSE, missing auth, duplicates).
     RemoteMcp,
+    /// Repo-scoped hooks, auto-approve or API endpoint overrides.
+    RepoPosture,
+    /// Local AI daemons or agent HTTP servers reachable beyond loopback, or high-risk loopback control ports.
+    AiExposure,
+    /// Shell-wrapped MCP launches or the same server name in user and project configs.
+    McpLaunch,
 }
 
 /// How urgent an item is.
@@ -679,6 +685,9 @@ pub fn default_rules() -> Vec<Box<dyn AttentionRule>> {
         Box::new(OrphanChildren),
         Box::new(SupplyChainWatch),
         Box::new(RemoteMcpPosture),
+        Box::new(RepoPosture),
+        Box::new(AiDaemonExposure),
+        Box::new(McpLaunchPosture),
     ]
 }
 
@@ -924,6 +933,272 @@ impl AttentionRule for RemoteMcpPosture {
                 target: Target::Agents { agent_id },
                 stop: None,
             });
+        }
+        items
+    }
+}
+
+/// Repo-scoped hooks, project MCP auto-approval, endpoint overrides and bypass modes.
+pub struct RepoPosture;
+
+impl AttentionRule for RepoPosture {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        let mut items = Vec::new();
+        for agent in &report.agents {
+            items.extend(posture_items(
+                &agent.id,
+                &agent.name,
+                &agent.capabilities,
+                Some(&agent.access),
+            ));
+        }
+        for configured in &report.configured {
+            let id = report
+                .agents
+                .first()
+                .map(|a| a.id.clone())
+                .unwrap_or_else(|| format!("configured:{}", configured.product));
+            items.extend(posture_items(
+                &id,
+                &configured.name,
+                &configured.capabilities,
+                None,
+            ));
+        }
+        items
+    }
+}
+
+fn posture_items(
+    agent_id: &str,
+    name: &str,
+    capabilities: &crate::agents::AgentCapabilities,
+    access: Option<&crate::agents::AgentAccess>,
+) -> Vec<AttentionItem> {
+    let mut items = Vec::new();
+    for signal in &capabilities.posture {
+        let (severity, title, detail) = match signal.kind.as_str() {
+            "hooks" => (
+                Urgency::High,
+                format!("{name} has repo-defined lifecycle hooks"),
+                format!(
+                    "{} hook event{} ({}). Command bodies are not shown.",
+                    signal.count,
+                    if signal.count == 1 { "" } else { "s" },
+                    signal.names.join(", ")
+                ),
+            ),
+            "mcp_auto_approve" => (
+                Urgency::High,
+                format!("{name} auto-approves project MCP servers"),
+                format!(
+                    "{} in {}.",
+                    signal.names.join(", "),
+                    short_path(&signal.source_path)
+                ),
+            ),
+            "endpoint_override" => (
+                Urgency::High,
+                format!("{name} overrides an API endpoint in repo config"),
+                format!(
+                    "{}{}. Values are not shown.",
+                    signal.names.join(", "),
+                    if signal.repo_override {
+                        " (repo override)"
+                    } else {
+                        ""
+                    }
+                ),
+            ),
+            "auto_approve" => (
+                Urgency::Medium,
+                format!("{name} widens approvals in config"),
+                format!(
+                    "{} in {}.",
+                    signal.names.join(", "),
+                    short_path(&signal.source_path)
+                ),
+            ),
+            _ => continue,
+        };
+        items.push(AttentionItem {
+            id: format!(
+                "repo-posture:{agent_id}:{}:{}",
+                signal.kind,
+                signal.source_path.display()
+            ),
+            rule: RuleId::RepoPosture,
+            severity,
+            title,
+            detail,
+            target: Target::Agents {
+                agent_id: agent_id.into(),
+            },
+            stop: None,
+        });
+    }
+    if access.is_some_and(|access| {
+        access.facts.iter().any(|fact| {
+            fact.level == crate::agents::AccessLevel::Elevated
+                && (fact.summary.contains("--dangerously-skip-permissions")
+                    || fact.summary.contains("--yolo")
+                    || fact.summary.contains("--allow-all-tools")
+                    || fact.summary.contains("bypassPermissions"))
+        })
+    }) {
+        items.push(AttentionItem {
+            id: format!("repo-posture:{agent_id}:cli-bypass"),
+            rule: RuleId::RepoPosture,
+            severity: Urgency::High,
+            title: format!("{name} was started with a permission-bypass flag"),
+            detail:
+                "Running arguments skip approvals. Review the process command before leaving it up."
+                    .into(),
+            target: Target::Agents {
+                agent_id: agent_id.into(),
+            },
+            stop: None,
+        });
+    }
+    items
+}
+
+/// Local AI daemons and agent HTTP servers, from bind address and process metadata only.
+pub struct AiDaemonExposure;
+
+impl AttentionRule for AiDaemonExposure {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(entries) = facts.entries else {
+            return vec![];
+        };
+        entries
+            .iter()
+            .filter(|entry| entry.state == crate::model::SocketState::Listen)
+            .filter_map(|entry| {
+                let label = ai_label(entry)?;
+                let loopback_risk = matches!(entry.port, 4096 | 6274 | 6277);
+                if entry.exposure == crate::model::Exposure::Loopback && !loopback_risk {
+                    return None;
+                }
+                let (severity, title, detail) = if entry.exposure != crate::model::Exposure::Loopback {
+                    (
+                        Urgency::High,
+                        format!("{label} on :{} is reachable beyond this machine", entry.port),
+                        format!(
+                            "Bound to {}. Local AI daemons and agent HTTP servers should stay on loopback.",
+                            entry.addresses.join(", ")
+                        ),
+                    )
+                } else {
+                    (
+                        Urgency::Medium,
+                        format!("{label} on :{} is a local agent control server", entry.port),
+                        "Loopback does not stop another local process or a DNS-rebinding page from reaching this control port.".into(),
+                    )
+                };
+                Some(AttentionItem {
+                    id: format!("ai-exposure:{}", entry.id),
+                    rule: RuleId::AiExposure,
+                    severity,
+                    title,
+                    detail,
+                    target: Target::List {
+                        entry_id: entry.id.clone(),
+                    },
+                    stop: Some(Stop::Entry {
+                        entry_id: entry.id.clone(),
+                    }),
+                })
+            })
+            .collect()
+    }
+}
+
+fn ai_label(entry: &crate::model::PortEntry) -> Option<&'static str> {
+    let mut text = entry.label.to_ascii_lowercase();
+    if let Some(process) = &entry.process {
+        text.push(' ');
+        text.push_str(&process.name.to_ascii_lowercase());
+        text.push(' ');
+        text.push_str(&process.command().to_ascii_lowercase());
+    }
+    if let Some(framework) = &entry.framework {
+        text.push(' ');
+        text.push_str(&framework.name.to_ascii_lowercase());
+    }
+    if text.contains("ollama") || entry.port == 11434 {
+        Some("Ollama")
+    } else if text.contains("lm studio") || text.contains("lmstudio") || text.contains("lm-studio")
+    {
+        Some("LM Studio")
+    } else if text.contains("opencode") || entry.port == 4096 {
+        Some("OpenCode")
+    } else if text.contains("inspector") || matches!(entry.port, 6274 | 6277) {
+        Some("MCP Inspector")
+    } else if text.contains("mcp") && (text.contains("http") || text.contains("sse")) {
+        Some("MCP HTTP server")
+    } else {
+        None
+    }
+}
+
+/// Shell-wrapped MCP launches and shadowed names. Scope is included in the detail.
+pub struct McpLaunchPosture;
+
+impl AttentionRule for McpLaunchPosture {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        let mut items = Vec::new();
+        for agent in &report.agents {
+            let mut names: std::collections::BTreeMap<&str, Vec<&str>> =
+                std::collections::BTreeMap::new();
+            for server in &agent.capabilities.mcp_servers {
+                names
+                    .entry(server.name.as_str())
+                    .or_default()
+                    .push(server.scope.label());
+                if let Some(risk) = &server.launch_risk {
+                    items.push(AttentionItem {
+                        id: format!("mcp-launch:{}:{}", agent.id, server.id),
+                        rule: RuleId::McpLaunch,
+                        severity: Urgency::High,
+                        title: format!("{} · {} uses a {risk} launch", agent.name, server.name),
+                        detail: format!(
+                            "{} stdio server from {}. The command body is not shown.",
+                            server.scope.label(),
+                            short_path(&server.source_path)
+                        ),
+                        target: Target::Agents {
+                            agent_id: agent.id.clone(),
+                        },
+                        stop: None,
+                    });
+                }
+            }
+            for (name, scopes) in names {
+                let unique: std::collections::BTreeSet<_> = scopes.into_iter().collect();
+                if unique.len() > 1 {
+                    items.push(AttentionItem {
+                        id: format!("mcp-launch:{}:{name}:shadow", agent.id),
+                        rule: RuleId::McpLaunch,
+                        severity: Urgency::Medium,
+                        title: format!("{} · {name} is defined in more than one scope", agent.name),
+                        detail: format!(
+                            "The same MCP name appears as {}.",
+                            unique.into_iter().collect::<Vec<_>>().join(" and ")
+                        ),
+                        target: Target::Agents {
+                            agent_id: agent.id.clone(),
+                        },
+                        stop: None,
+                    });
+                }
+            }
         }
         items
     }

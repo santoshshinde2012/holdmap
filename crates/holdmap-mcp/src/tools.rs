@@ -456,10 +456,16 @@ pub(super) fn call(
         "suggest_ports_for_worktree" => {
             let worktree = args["worktree"]
                 .as_str()
-                .filter(|s| !s.trim().is_empty())
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && s.len() <= 512 && !s.chars().any(char::is_control))
                 .ok_or_else(|| ToolError::Failed("`worktree` is required".into()))?;
-            let near = args["near"].as_u64().unwrap_or(3000) as u16;
-            let count = args["count"].as_u64().unwrap_or(3) as usize;
+            if worktree.contains("..") {
+                return Err(ToolError::Failed(
+                    "`worktree` must be a name or path from list_worktrees".into(),
+                ));
+            }
+            let near = args["near"].as_u64().unwrap_or(3000).clamp(1, 65535) as u16;
+            let count = args["count"].as_u64().unwrap_or(3).clamp(1, 16) as usize;
             let e = engine()?;
             let report = e.agents();
             let taken: std::collections::HashSet<u16> = e
