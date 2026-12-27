@@ -5,9 +5,10 @@ order: 1
 ---
 
 holdmap answers three questions about any port: **who** is on it, **why** it's busy, and **how** to
-stop it without collateral damage — and shows which **agents, tools and apps** started those ports.
-The CLI, terminal UI, desktop app and MCP server share the same Rust ownership and stop policy.
-What each scan can see still depends on OS permissions and collection limits.
+stop it without collateral damage — and shows which **agents, tools, apps and git worktrees**
+started those ports. The CLI, terminal UI, desktop app and MCP server share the same Rust
+ownership and stop policy. What each scan can see still depends on OS permissions and collection
+limits.
 
 ## Install
 
@@ -42,6 +43,8 @@ and architecture, then reopen it and check **Settings → About**.
 holdmap list                 # every listening port, grouped by kind
 holdmap agents               # AI agents and tools, with folders / ports / access
 holdmap agents --capabilities # opt into bounded local MCP and skill metadata
+holdmap worktrees            # git worktrees, collisions and leftover servers
+holdmap needs                # the same Needs you list as Home
 holdmap explain 3000         # who holds it, why, and what to do
 holdmap inspect 3000         # owner, process tree, connections, bind risk and the stop plan
 holdmap stop 3000 --dry-run  # show exactly what stop would do
@@ -69,6 +72,8 @@ the normal identity and protection checks still apply.
 | Which services talk to which | `holdmap graph` |
 | Which agents and tools are running | `holdmap agents` |
 | Inspect local MCP definitions and skills | `holdmap agents --capabilities` |
+| Git worktrees, collisions and leftover servers | `holdmap worktrees` |
+| What needs you | `holdmap needs` |
 | Stop ports one agent started | `holdmap agents claude --stop-ports --dry-run` |
 | Another machine's ports | `holdmap ssh devbox` |
 
@@ -77,7 +82,7 @@ Every read command takes `--json`. Exit codes: `0` ok, `1` busy, not found or ti
 
 ## Next steps
 
-- [Agents, tools and apps](agents/): folders, access, and stop what an agent started.
+- [Agents, tools and apps](agents/): folders, isolation, worktrees, access, and stop what an agent started.
 - [MCP and skills](agents/#mcp-and-skills): opt-in configuration metadata, skill purposes and a graphical map.
 - [Analyzers](analyzers/): opt-in scanners for your agents' skills and MCP packages.
 - [Project stacks](projects/): start and stop a project's services with `holdmap up` and `down`.

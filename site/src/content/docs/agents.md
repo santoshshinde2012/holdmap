@@ -1,6 +1,6 @@
 ---
 title: Agents, tools and apps
-description: Use holdmap to inspect AI agents, explore declared skill purposes and MCP sources, compare observed definitions, and review services before stopping them.
+description: Inspect holdmap agents, git worktrees, isolation, MCP sources, skill purposes and observed definitions, then review services before stopping them.
 order: 2
 ---
 
@@ -75,8 +75,8 @@ matching known account, and do not establish current work by a particular runnin
   Click a folder to zoom into **Project** — the agents, ports, tools and hosts
   observed for that source tree — never sample or invented peers. **Hide cards** and **Legend** give the map the full width; both persist.
   The installed app and `npm run dev` read the live process table; the website demo uses labelled sample data.
-- **TUI:** start `holdmap`, then press **Shift+Tab** to open Agents directly. **Tab** cycles
-  Ports → Graph → Agents. Use **↑/↓** to select an agent, **/** to search, and **PgUp/PgDn** to
+- **TUI:** start `holdmap`, then press **Tab** until Agents, or **Shift+Tab** for Needs you.
+  **Tab** cycles Ports → Graph → Agents → Needs. Use **↑/↓** to select an agent, **/** to search, and **PgUp/PgDn** to
   scroll its details. **c** toggles local MCP/skill inspection
   for the current account. While enabled, Agents refreshes that inventory; pressing **c** again
   or leaving Agents turns it off and clears retained inventory. Ordinary refreshes stay on the
@@ -264,15 +264,18 @@ folder history.
 | Claude Desktop | Manual `Claude/claude_desktop_config.json` under `~/Library/Application Support` on macOS or `%APPDATA%` on Windows | Not inspected |
 | Windsurf (legacy layout) | `~/.codeium/windsurf/mcp_config.json` only; newer Devin homes are not inspected | Not inspected |
 | Gemini CLI | `~/.gemini/settings.json` and `<project>/.gemini/settings.json` (`mcpServers` only) | Not inspected |
+| Antigravity CLI | `~/.gemini/config/mcp_config.json`, plugin `mcp_config.json` files under `~/.gemini/config/plugins`, project `.agents/mcp_config.json`; legacy `~/.gemini/settings.json` is still read | Not inspected |
+| Grok Build | `~/.grok/config.toml` and `<project>/.grok/config.toml`; Cursor MCP files are also read for compatibility | Not inspected |
 | GitHub Copilot (VS Code) | Observed-project `.vscode/mcp.json` (`servers`) and `.mcp.json` | Not inspected |
-| Copilot CLI | `~/.copilot/mcp-config.json`, observed-project `.mcp.json` and `.github/mcp.json`; project maps can be bare or wrapped in `mcpServers` | Not inspected |
+| Copilot CLI | `~/.copilot/mcp-config.json`, observed-project `.mcp.json`, `.github/mcp.json` and `.copilot/mcp-config.json`; project maps can be bare or wrapped in `mcpServers` | Not inspected |
 | Cline | `~/.cline/data/settings/cline_mcp_settings.json` | `.cline/skills` under home and observed projects |
 | Kiro | `~/.kiro/settings/mcp.json` and `<project>/.kiro/settings/mcp.json` (`mcpServers`) | Not inspected |
 | Qwen Code | `~/.qwen/settings.json` and `<project>/.qwen/settings.json` (`mcpServers` only) | Not inspected |
 
 For opencode, Amp, Goose, Aider, Crush and Zed, the location census lists the documented files
 (settings, instruction files, skills, plugins) without parsing them: their MCP settings use other
-formats (`mcp`, `amp.mcpServers`, Goose extensions, `context_servers`). Secret files such as
+formats (`mcp`, `amp.mcpServers`, Goose extensions, `context_servers`). OpenCode local HTTP
+server ports are shown when a process or listener confirms them. Secret files such as
 Aider's `.env` and Goose's `secrets.yaml` are only noted as present.
 
 Skill directories are shallow, with one extra category or `.system` level. Custom config homes
@@ -293,9 +296,12 @@ An empty list does not prove that no capabilities exist.
 With the inventory turned on (first run, **Read MCP config** on Home, or `--capabilities`), each MCP server
 also shows how it starts (`npx`, `uvx`, `docker`, script or binary, with the package and whether
 its version is pinned), the remote host for HTTP servers, and the **names** of its environment
-variables and headers. **Running** means the package was seen in that agent's own processes;
-**Not running** means it wasn't; remote and disabled servers stay **Unknown**. Holdmap never
-starts or connects to a server.
+variables and headers. Unpinned `npx`/`uvx` launches and `:latest` image tags are flagged with
+who launches each package (agent and config path). Remote servers also show HTTPS vs HTTP,
+localhost vs remote, Streamable HTTP vs legacy SSE, auth presence from header or OAuth **names**,
+and duplicate endpoints across agents. Holdmap never starts or connects to a server and never
+contacts a remote endpoint. **Running** means the package was seen in that agent's own processes;
+**Not running** means it wasn't; remote and disabled servers stay **Unknown**.
 
 Agents also list permission rules (allowed, asks first, denied) and safety settings from
 `~/.claude/settings.json`, `<project>/.claude/settings*.json`, `~/.cursor/cli-config.json`,
@@ -451,8 +457,10 @@ This records tool-call metadata from configured agents. Pixel capture of a displ
 separate [screen recording](../desktop/#record-the-screen) that downloads MP4 and GIF locally.
 
 1. Open **Flow → Calls → Start recording** in the local desktop app.
-2. Open **Setup**, copy the Codex or Claude Code settings, merge them into your existing
-   configuration, and restart that agent. Settings are never edited automatically.
+2. Open **Setup**, copy the Codex, Claude Code, Gemini CLI or Copilot settings, merge them into
+   your existing configuration, and restart that agent. Claude snippets include
+   `OTEL_LOG_TOOL_NAMES` so telemetry can record tool names without inputs. Settings are never
+   edited automatically.
 3. Run a task in the configured agent, then inspect the received metadata in Calls.
 
 Recording status is checked before controls become available. If its status cannot be read,

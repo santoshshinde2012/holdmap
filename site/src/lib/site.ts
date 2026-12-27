@@ -60,8 +60,8 @@ export const homePublished = homeRelease !== null && atLeast(version, homeReleas
 export const analyzersRelease: string | null = "0.10.0";
 export const analyzersPublished = analyzersRelease !== null && atLeast(version, analyzersRelease);
 export const description = releaseHighlightsPublished
-  ? "holdmap shows your agents, MCP servers, skills, tools, apps and ports, and stops services safely after a reviewed plan. macOS, Linux and Windows."
-  : `holdmap shows your agents, MCP servers, skills, tools, apps and ports, and stops services safely. Latest release v${version}; ${sourceVersion} is in preparation.`;
+  ? "holdmap maps agents, worktrees, MCP servers, skills and ports, and stops services safely after a reviewed plan. macOS, Linux and Windows."
+  : `holdmap maps agents, worktrees, MCP servers, skills and ports, and stops services safely. Latest release v${version}; ${sourceVersion} is in preparation.`;
 export const stars = repo?.stargazers_count && repo.stargazers_count >= STARS_SHOWN_FROM ? repo.stargazers_count : null;
 
 // Keep the chosen release label, filenames and checksums together while a new release builds.

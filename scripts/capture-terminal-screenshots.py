@@ -541,7 +541,7 @@ def capture_agent_views(binary: Path, base: Path, env: dict[str, str], children:
         terminal = Terminal([str(binary), "--no-docker", "tui"], base, env, columns, rows)
         terminals.append(terminal)
         terminal.wait_for(lambda text: "◉ holdmap" in text, "the Agents capture initial frame")
-        terminal.write("\x1b[Z")  # Shift+Tab opens Agents directly from Ports.
+        terminal.write("\t\t")  # Tab cycles Ports → Graph → Agents; Shift+Tab now opens Needs.
         terminal.wait_for(lambda text: "Agent details" in text, "the Agents tab")
         query = "pid:" + str(owned["root"])
 

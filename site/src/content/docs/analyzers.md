@@ -1,12 +1,17 @@
 ---
 title: Analyzers
-description: Opt-in holdmap analyzers scan agent skills and MCP packages. Nothing runs until you approve exactly what each one gets.
+description: Opt-in holdmap analyzers scan skills and MCP packages. Supply-chain watch lists unpinned launches without starting servers.
 order: 5
 ---
 
 Analyzers are scanners you choose. They look at the skills and pinned MCP packages of your
 running agents and add short findings to Home, the map, **Needs you**, skill cards and **Agents → Security**.
 Every analyzer is off until you turn it on.
+
+Security also lists unpinned `npx`/`uvx` launches and `:latest` container tags, with the agent
+and config path that launches each one. That watch reads inventory names only: it does not
+start a server or contact a registry. Remote MCP posture (HTTPS vs HTTP, localhost vs remote,
+Streamable HTTP vs legacy SSE, auth presence from header names) is shown the same way.
 
 Want the whole flow with screenshots, step by step? See
 [Analyzers, end to end](https://github.com/santoshshinde2012/holdmap/blob/main/docs/analyzers.md).

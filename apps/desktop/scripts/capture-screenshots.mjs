@@ -134,6 +134,7 @@ async function openHome(page) {
   await page.getByRole("radio", { name: /^Home/ }).click();
   const overview = page.getByRole("region", { name: "Overview", exact: true });
   await expect(overview.getByRole("button", { name: /^MCP filesystem/ }).first()).toBeAttached();
+  await expect(overview.getByText(/worktrees checkout and main/)).toBeVisible();
   return overview;
 }
 
@@ -458,6 +459,7 @@ const captures = [
       await security.getByRole("radio", { name: /^Findings/ }).click();
       await security.getByRole("button", { name: /Instruction Override/ }).click();
       await expect(security).toContainText("SKILL.md:12");
+      await expect(security.getByText(/Supply chain:/)).toBeVisible();
     } },
   ]),
   ...walkthrough,
@@ -574,6 +576,7 @@ const captures = [
     await openAgents(page, "Computer");
     await page.locator('.svelte-flow__node[data-id="agent:51200"]').click();
     await expect(agentDetails(page).getByRole("heading", { name: "Claude Code", exact: true })).toBeVisible();
+    await expect(agentDetails(page).getByText(/Isolation/)).toBeAttached();
   } })),
   { name: "desktop-agent-details-footprint-light.png", theme: "light", async prepare(page) {
     await openAgents(page);

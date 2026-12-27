@@ -2,8 +2,15 @@
 
 > See which agent, tool or app holds every port, what each agent is set up with, and stop only what you mean to.
 
+holdmap is a local CLI, TUI, desktop/tray app and MCP server on one Rust core. It maps ports to
+owners, groups git worktrees, shows agent isolation and MCP/skill inventory (names only), and
+stops services only after a reviewed plan. Scans stay on your computer.
+
 - [Guide](https://santoshshinde2012.github.io/holdmap/docs/)
+- [Agents, worktrees and isolation](https://santoshshinde2012.github.io/holdmap/docs/agents/)
 - [MCP for AI agents](https://santoshshinde2012.github.io/holdmap/docs/mcp/)
 - [Analyzers](https://santoshshinde2012.github.io/holdmap/docs/analyzers/)
+- [Desktop app](https://santoshshinde2012.github.io/holdmap/docs/desktop/)
+- [What's new](https://santoshshinde2012.github.io/holdmap/docs/whats-new/)
 - [Install](https://santoshshinde2012.github.io/holdmap/#install)
 - [GitHub](https://github.com/santoshshinde2012/holdmap)
