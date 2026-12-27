@@ -29,6 +29,16 @@ pub(super) fn specs(platform: &str) -> Vec<L> {
         )
         .read(R::Mcp(ConfigFormat::JsonMcpServers)),
         L::new(
+            K::McpConfig,
+            S::User,
+            B::Home,
+            ".gemini/config/mcp_config.json",
+            Form::File,
+            "mcp_config.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers))
+        .note("Antigravity CLI and current Gemini MCP profile; settings.json remains supported."),
+        L::new(
             K::Instructions,
             S::User,
             B::Home,

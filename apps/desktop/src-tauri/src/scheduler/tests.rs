@@ -64,6 +64,7 @@ fn fixture_engine(second_token: u64) -> Engine {
             tunnel: None,
             app_memory_bytes: 0,
             helper_count: 0,
+            worktree: None,
         })
         .collect();
     Engine::from_scan(Scan {

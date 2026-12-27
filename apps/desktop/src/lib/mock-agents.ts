@@ -78,6 +78,8 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
         unknownPrivacy,
       ],
     },
+    isolation: { boundary: "host", evidence: "observed", summary: "Runs on the host; no sandbox or container runtime was seen.", published_ports: [3000, 5173] },
+    worktree: { repo: "shop-web", repo_root: "/Users/dev/code/shop-web", name: "main", path: "/Users/dev/code/shop-web", branch: "feat/checkout", kind: "main" },
   };
 
   const claudePorts = port(3001, "dev_server");
@@ -115,6 +117,8 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
         unknownPrivacy,
       ],
     },
+    isolation: { boundary: "seatbelt", evidence: "observed", summary: "Runs inside macOS Seatbelt.", published_ports: [3001] },
+    worktree: { repo: "shop-api", repo_root: "/Users/dev/code/shop-api", name: "main", path: "/Users/dev/code/shop-api", branch: "main", kind: "main" },
   };
 
   const dockerPorts = [...port(5432, "service"), ...port(6379, "service")];
@@ -144,6 +148,7 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
         unknownPrivacy,
       ],
     },
+    isolation: { boundary: "container", evidence: "observed", summary: "Runs inside a container runtime.", published_ports: [5432] },
   };
 
   // A stopped dev server's process is gone from its agent too.
@@ -151,7 +156,7 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
     cursor.capabilities = {
       inspected: true,
       mcp_servers: [
-        { id: "cursor:user:github", name: "github", scope: "user", source_path: "/Users/dev/.cursor/mcp.json", project_path: null, transport: "http", enabled: true, evidence: "observed", remote_host: "api.githubcopilot.com", header_names: ["Authorization"], env_names: [], runtime: { state: "unknown", pids: [] } },
+        { id: "cursor:user:github", name: "github", scope: "user", source_path: "/Users/dev/.cursor/mcp.json", project_path: null, transport: "http", enabled: true, evidence: "observed", remote_host: "api.githubcopilot.com", remote_scheme: "https", header_names: ["Authorization"], env_names: [], runtime: { state: "unknown", pids: [] } },
         { id: "cursor:project:filesystem", name: "filesystem", scope: "project", source_path: `${shopWeb.root}/.cursor/mcp.json`, project_path: shopWeb.root, transport: "stdio", enabled: true, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-filesystem", pinned: false }, env_names: [], header_names: [], runtime: { state: "running", pids: [52070] } },
         { id: "cursor:project:legacy-browser", name: "legacy-browser", scope: "project", source_path: `${shopWeb.root}/.cursor/mcp.json`, project_path: shopWeb.root, transport: "stdio", enabled: false, evidence: "observed", launch: { runner: "npx", package: "puppeteer-mcp-server@0.7.2", pinned: true }, env_names: [], header_names: [], runtime: { state: "unknown", pids: [] } },
       ],
@@ -173,7 +178,7 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
       mcp_servers: [
         { id: "claude:project:filesystem", name: "filesystem", scope: "project", source_path: `${shopApi.root}/.mcp.json`, project_path: shopApi.root, transport: "stdio", enabled: null, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-filesystem@2025.8.21", pinned: true }, env_names: [], header_names: [], runtime: { state: "not_seen", pids: [] } },
         { id: "claude:user:github", name: "github", scope: "user", source_path: "/Users/dev/.claude.json", project_path: null, transport: "stdio", enabled: null, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-github", pinned: false }, env_names: ["GITHUB_PERSONAL_ACCESS_TOKEN"], header_names: [], runtime: { state: "not_seen", pids: [] } },
-        { id: "claude:user:linear", name: "linear", scope: "user", source_path: "/Users/dev/.claude.json", project_path: null, transport: "http", enabled: null, evidence: "observed", remote_host: "mcp.linear.app", env_names: [], header_names: ["Authorization"], runtime: { state: "unknown", pids: [] } },
+        { id: "claude:user:linear", name: "linear", scope: "user", source_path: "/Users/dev/.claude.json", project_path: null, transport: "sse", enabled: null, evidence: "observed", remote_host: "mcp.linear.app", remote_scheme: "https", env_names: [], header_names: ["Authorization"], runtime: { state: "unknown", pids: [] } },
         { id: "claude:local:postgres", name: "postgres", scope: "local", source_path: "/Users/dev/.claude.json", project_path: shopApi.root, transport: "stdio", enabled: null, evidence: "observed", launch: { runner: "docker", package: "mcp/postgres:1.2", pinned: true }, env_names: ["DATABASE_URL"], header_names: [], runtime: { state: "not_seen", pids: [] } },
       ],
       skills: [{ id: "claude:project:release-check", name: "release-check", description: "Check release notes, version references and packaging evidence.", scope: "project", source_path: `${shopApi.root}/.claude/skills/release-check/SKILL.md`, project_path: shopApi.root, evidence: "observed" }],
@@ -223,6 +228,30 @@ export function mockAgents(s: Snapshot = MOCK_SNAPSHOT, includeCapabilities = fa
     ...(configured.length ? { configured } : {}),
     platform: "macos",
     taken_at_ms: s.taken_at_ms,
+    worktrees: {
+      repos: [
+        { repo: "shop-web", repo_root: "/Users/dev/code/shop-web", worktrees: [
+          { repo: "shop-web", name: "main", path: "/Users/dev/code/shop-web", branch: "feat/checkout", kind: "main", agents: ["agent:52000"], ports: [3000], leftover: false },
+          { repo: "shop-web", name: "checkout", path: "/Users/dev/code/shop-web-checkout", branch: "feat/checkout", kind: "linked", agents: [], ports: [3000], leftover: true },
+        ] },
+        { repo: "ml-service", repo_root: "/Users/dev/code/ml-service", worktrees: [
+          { repo: "ml-service", name: "embeddings", path: "/Users/dev/code/ml-service-embeddings", branch: "exp/embeddings", kind: "linked", agents: [], ports: [8000], leftover: true },
+        ] },
+      ],
+      collisions: [{ repo: "shop-web", port: 3000, worktrees: ["checkout", "main"], entry_ids: [byPort(3000)?.id ?? "tcp:3000"] }],
+      leftover: [{ repo: "ml-service", worktree: "embeddings", ports: [8000], entry_ids: [byPort(8000)?.id ?? "tcp:8000"] }],
+    },
+    orphans: [{ id: "orphan:ppid:51999", session: "ppid:51999", memory_bytes: 48e6, cpu_percent: 0.4, shared: false, children: [{ pid: 51990, name: "npx", kind: "mcp_server" }], entry_id: null }],
+    inventory: includeCapabilities ? {
+      remote: [
+        { name: "github", agent: "cursor", host: "api.githubcopilot.com", scheme: "https", locality: "remote", transport: "http", legacy_sse: false, auth: "configured", duplicate: false },
+        { name: "linear", agent: "claude-code", host: "mcp.linear.app", scheme: "https", locality: "remote", transport: "sse", legacy_sse: true, auth: "configured", duplicate: false },
+      ],
+      launches: [
+        { package: "@modelcontextprotocol/server-filesystem", runner: "npx", pinned: false, exposure: "unpinned launch", launchers: ["cursor · /Users/dev/code/shop-web/.cursor/mcp.json"] },
+        { package: "@modelcontextprotocol/server-github", runner: "npx", pinned: false, exposure: "unpinned launch", launchers: ["claude-code · /Users/dev/.claude.json"] },
+      ],
+    } : { remote: [], launches: [] },
     limits: [
       "Folders are working directories and the agents' recent-project lists; open files aren't collected.",
       "Remote hosts are shown by IP address; holdmap doesn't look names up.",

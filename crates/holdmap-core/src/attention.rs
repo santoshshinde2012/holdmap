@@ -33,6 +33,16 @@ pub enum RuleId {
     TrustChanged,
     /// Open findings from an approved analyzer.
     Analyzer,
+    /// The same port is claimed by two worktrees of one repository.
+    WorktreeCollision,
+    /// A worktree's agent exited while its servers are still running.
+    LeftoverWorktree,
+    /// MCP servers, subagents or sessions whose parent agent has exited.
+    OrphanChild,
+    /// Unpinned npx/uvx or a `:latest` image tag.
+    SupplyChain,
+    /// Remote MCP endpoint posture (plain HTTP, legacy SSE, missing auth, duplicates).
+    RemoteMcp,
 }
 
 /// How urgent an item is.
@@ -664,7 +674,259 @@ pub fn default_rules() -> Vec<Box<dyn AttentionRule>> {
         Box::new(LeftoverDevServers),
         Box::new(RisingRam),
         Box::new(ChangedTrust),
+        Box::new(WorktreeCollisions),
+        Box::new(LeftoverWorktrees),
+        Box::new(OrphanChildren),
+        Box::new(SupplyChainWatch),
+        Box::new(RemoteMcpPosture),
     ]
+}
+
+/// Same port claimed across worktrees of one repository.
+pub struct WorktreeCollisions;
+
+impl AttentionRule for WorktreeCollisions {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        report
+            .worktrees
+            .collisions
+            .iter()
+            .map(|c| {
+                let entry_id = c.entry_ids.first().cloned().unwrap_or_default();
+                AttentionItem {
+                    id: format!(
+                        "worktree-collision:{}:{}:{}",
+                        c.repo,
+                        match c.protocol {
+                            crate::model::Protocol::Tcp => "tcp",
+                            crate::model::Protocol::Udp => "udp",
+                        },
+                        c.port
+                    ),
+                    rule: RuleId::WorktreeCollision,
+                    severity: Urgency::High,
+                    title: format!(
+                        "{}: :{} is claimed by worktrees {}",
+                        c.repo,
+                        c.port,
+                        c.worktrees.join(" and ")
+                    ),
+                    detail: "Two checkouts of the same repository are competing for one port."
+                        .into(),
+                    target: if entry_id.is_empty() {
+                        Target::List {
+                            entry_id: format!("tcp:{}", c.port),
+                        }
+                    } else {
+                        Target::List { entry_id }
+                    },
+                    stop: c.entry_ids.first().map(|id| Stop::Entry {
+                        entry_id: id.clone(),
+                    }),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Worktree whose agent exited while servers stayed up.
+pub struct LeftoverWorktrees;
+
+impl AttentionRule for LeftoverWorktrees {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        report
+            .worktrees
+            .leftover
+            .iter()
+            .map(|w| {
+                let entry_id = w.entry_ids.first().cloned();
+                AttentionItem {
+                    id: format!("leftover-worktree:{}:{}", w.repo, w.worktree),
+                    rule: RuleId::LeftoverWorktree,
+                    severity: Urgency::High,
+                    title: format!(
+                        "{} · {} still has servers after its agent exited",
+                        w.repo, w.worktree
+                    ),
+                    detail: if w.ports.is_empty() {
+                        "Processes from that worktree are still running.".into()
+                    } else {
+                        format!(
+                            "Ports {} are still held. Review a stop if you no longer need them.",
+                            w.ports
+                                .iter()
+                                .map(|p| format!(":{p}"))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    },
+                    target: match &entry_id {
+                        Some(id) => Target::List {
+                            entry_id: id.clone(),
+                        },
+                        None => Target::List {
+                            entry_id: w.worktree.clone(),
+                        },
+                    },
+                    stop: entry_id.map(|id| Stop::Entry { entry_id: id }),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Orphaned MCP servers, subagents and background sessions.
+pub struct OrphanChildren;
+
+impl AttentionRule for OrphanChildren {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        report
+            .orphans
+            .iter()
+            .filter(|g| !g.shared)
+            .map(|g| {
+                let names = g
+                    .children
+                    .iter()
+                    .take(3)
+                    .map(|c| c.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                AttentionItem {
+                    id: g.id.clone(),
+                    rule: RuleId::OrphanChild,
+                    severity: Urgency::High,
+                    title: format!(
+                        "{} leftover {} after the agent exited",
+                        g.children.len(),
+                        if g.children.len() == 1 {
+                            "process"
+                        } else {
+                            "processes"
+                        }
+                    ),
+                    detail: format!(
+                        "{names} · RAM {} MiB · CPU {:.0}%. Review a stop if you no longer need them.",
+                        (g.memory_bytes as f64 / 1024.0 / 1024.0).round() as u64,
+                        g.cpu_percent
+                    ),
+                    target: match &g.entry_id {
+                        Some(id) => Target::List {
+                            entry_id: id.clone(),
+                        },
+                        None => Target::List {
+                            entry_id: g.id.clone(),
+                        },
+                    },
+                    stop: g.entry_id.clone().map(|id| Stop::Entry { entry_id: id }),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Unpinned fetch launches and `:latest` image tags.
+pub struct SupplyChainWatch;
+
+impl AttentionRule for SupplyChainWatch {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        report
+            .inventory
+            .launches
+            .iter()
+            .filter(|l| l.exposure.is_some())
+            .map(|l| {
+                let who = l.launchers.first().cloned().unwrap_or_default();
+                let agent_id = report
+                    .agents
+                    .iter()
+                    .find(|a| who.starts_with(&a.product))
+                    .map(|a| a.id.clone())
+                    .or_else(|| report.agents.first().map(|a| a.id.clone()))
+                    .unwrap_or_else(|| "unknown".into());
+                AttentionItem {
+                    id: format!("supply:{}:{}", l.runner, l.package),
+                    rule: RuleId::SupplyChain,
+                    severity: Urgency::Medium,
+                    title: format!("{} {} is a supply-chain exposure", l.runner, l.package),
+                    detail: format!(
+                        "{}. Who launches this: {}.",
+                        l.exposure.as_deref().unwrap_or("unpinned"),
+                        l.launchers.join("; ")
+                    ),
+                    target: Target::Agents { agent_id },
+                    stop: None,
+                }
+            })
+            .collect()
+    }
+}
+
+/// Remote MCP endpoint posture from config metadata only.
+pub struct RemoteMcpPosture;
+
+impl AttentionRule for RemoteMcpPosture {
+    fn items(&self, facts: &Facts<'_>) -> Vec<AttentionItem> {
+        let Some(report) = facts.report else {
+            return vec![];
+        };
+        let mut items = Vec::new();
+        for row in &report.inventory.remote {
+            let mut reasons = Vec::new();
+            if row.scheme == crate::inventory::RemoteScheme::Http
+                && row.locality == crate::inventory::RemoteLocality::Remote
+            {
+                reasons.push("plain HTTP to a remote host");
+            }
+            if row.legacy_sse {
+                reasons.push("legacy HTTP+SSE (deprecated)");
+            }
+            if row.auth == crate::inventory::AuthPosture::None
+                && row.locality == crate::inventory::RemoteLocality::Remote
+            {
+                reasons.push("no auth header or OAuth field names");
+            }
+            if row.duplicate {
+                reasons.push("the same endpoint is configured on more than one agent");
+            }
+            if reasons.is_empty() {
+                continue;
+            }
+            let agent_id = report
+                .agents
+                .iter()
+                .find(|a| a.product == row.agent)
+                .map(|a| a.id.clone())
+                .or_else(|| report.agents.first().map(|a| a.id.clone()))
+                .unwrap_or_else(|| "unknown".into());
+            items.push(AttentionItem {
+                id: format!("remote-mcp:{}:{}:{}", row.agent, row.name, row.host),
+                rule: RuleId::RemoteMcp,
+                severity: if reasons.iter().any(|r| r.contains("plain HTTP")) {
+                    Urgency::High
+                } else {
+                    Urgency::Medium
+                },
+                title: format!("{} · {} ({})", row.agent, row.name, row.host),
+                detail: format!("{}.", reasons.join("; ")),
+                target: Target::Agents { agent_id },
+                stop: None,
+            });
+        }
+        items
+    }
 }
 
 /// Run `rules`, add `extra` items (for example analyzer findings), and sort: high first, then

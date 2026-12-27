@@ -10,7 +10,13 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-const VERSIONS: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const VERSIONS: [&str; 5] = [
+    "2026-07-28",
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+];
 const REPLY_TIMEOUT: Duration = Duration::from_secs(5);
 const SESSION_TIMEOUT: Duration = Duration::from_secs(30);
 const STDERR_LIMIT: usize = 8192;
@@ -299,6 +305,8 @@ fn cli_mcp_discovers_tools_context_and_workflows_and_calls_typed_read_tools() {
             "list_changes",
             "list_stacks",
             "plan_stack_action",
+            "list_worktrees",
+            "suggest_ports_for_worktree",
             "list_needs",
             "get_agent_flow",
             "stop_agent_ports",
@@ -425,7 +433,7 @@ fn cli_mcp_negotiates_every_supported_version_without_mixed_error_results() {
         let mut client = McpClient::start(version);
         let discovery = client.request("tools/list", json!({}));
         let tools = discovery["result"]["tools"].as_array().unwrap();
-        assert_eq!(tools.len(), 20);
+        assert_eq!(tools.len(), 22);
         for tool in tools {
             assert_eq!(tool.get("outputSchema").is_some(), version >= "2025-06-18");
             assert_eq!(tool.get("title").is_some(), version >= "2025-06-18");
@@ -488,7 +496,9 @@ fn cli_mcp_negotiates_every_supported_version_without_mixed_error_results() {
             assert_eq!(malformed["error"]["code"], -32602);
             assert!(malformed.get("result").is_none());
         }
-        assert_eq!(client.request("ping", json!({}))["result"], json!({}));
+        let ping = client.request("ping", json!({}));
+        assert!(ping["result"].is_object());
+        assert!(ping.get("error").is_none());
         client.finish();
     }
 }
@@ -680,6 +690,8 @@ fn cli_mcp_rejects_malformed_and_misplaced_stop_controls_before_acting() {
     assert_eq!(unknown["result"]["isError"], true);
     assert!(tool_text(&unknown).contains("Unknown argument `allow_protected`"));
     assert_listener_alive(&listener);
-    assert_eq!(client.request("ping", json!({}))["result"], json!({}));
+    let ping = client.request("ping", json!({}));
+    assert!(ping["result"].is_object());
+    assert!(ping.get("error").is_none());
     client.finish();
 }

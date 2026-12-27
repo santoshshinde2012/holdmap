@@ -288,14 +288,21 @@ impl<'a> AgentsBuilder<'a> {
                 crate::transparency::agent_memory(agent, t, &probe, self.scan.snapshot.taken_at_ms)
             })
             .collect();
-        AgentsReport {
+        let mut report = AgentsReport {
             agents,
             platform: platform.to_string(),
             taken_at_ms: self.scan.snapshot.taken_at_ms,
             limits,
             configured,
             memory,
-        }
+            worktrees: Default::default(),
+            orphans: Vec::new(),
+            inventory: Default::default(),
+        };
+        report.worktrees = crate::worktree::report(&self.scan.snapshot.entries, &report, t);
+        report.orphans = crate::orphan::detect(t, &report, &self.scan.snapshot.entries);
+        report.inventory = crate::inventory::watch(&report);
+        report
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -438,6 +445,14 @@ impl<'a> AgentsBuilder<'a> {
             access::network(&ports, remote_hosts),
             access::privacy(platform, &folders),
         ];
+        let worktree = folders
+            .iter()
+            .find(|f| f.source != FolderSource::Recent)
+            .and_then(|f| crate::worktree::identify(&f.path))
+            .or_else(|| root.cwd.as_deref().and_then(crate::worktree::identify));
+        let published: Vec<u16> = ports.iter().map(|p| p.port).collect();
+        let isolation = crate::isolation::of_agent(root, &ancestors, &procs, published);
+        let local_http_port = opencode_http_port(product.id, root, &ports);
         Agent {
             id: format!("agent:{}", root.pid),
             product: product.id.to_string(),
@@ -470,8 +485,42 @@ impl<'a> AgentsBuilder<'a> {
                 mine,
                 facts,
             },
+            worktree,
+            isolation,
+            local_http_port,
         }
     }
+}
+
+fn opencode_http_port(product: &str, root: &ProcessInfo, ports: &[AgentPort]) -> Option<u16> {
+    if product != "opencode" {
+        return None;
+    }
+    let cmd = root.command().to_ascii_lowercase();
+    let server = cmd.contains(" serve")
+        || cmd.contains("serve ")
+        || cmd.ends_with("serve")
+        || cmd.contains(" --port")
+        || !ports.is_empty();
+    if !server {
+        return None;
+    }
+    if let Some(port) = flag_port(&root.cmdline) {
+        return Some(port);
+    }
+    ports.first().map(|p| p.port)
+}
+
+fn flag_port(args: &[String]) -> Option<u16> {
+    for (i, arg) in args.iter().enumerate() {
+        if arg == "--port" {
+            return args.get(i + 1).and_then(|v| v.parse().ok());
+        }
+        if let Some(v) = arg.strip_prefix("--port=") {
+            return v.parse().ok();
+        }
+    }
+    None
 }
 
 /// Supported agents that aren't running but declare skills or MCP servers in their default

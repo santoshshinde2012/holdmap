@@ -41,6 +41,7 @@
     ["procs", "Processes"],
   ] as const);
   const facts = $derived(factRows(agent));
+  const isolation = $derived(agent.isolation?.boundary ?? "unknown");
   const cfg = $derived(configSummary(agent));
   let factOpen = $state<Record<string, boolean>>({});
 </script>
@@ -54,6 +55,8 @@
 </nav>
 
 <AgentMemoryPanel {agent} {report} />
+
+<p class="iso">Isolation <strong>{isolation}</strong>{#if agent.worktree}{" · "}{agent.worktree.repo} · {agent.worktree.name}{/if}{#if agent.local_http_port}{" · "}HTTP :{agent.local_http_port}{/if}{#if agent.isolation?.published_ports?.length}{" · "}publishes {agent.isolation.published_ports.map((p) => `:${p}`).join(" ")}{/if}</p>
 
 <section class="sec-box" id="section-access-{base}">
   <FoldSection id="access-{base}" title="Access" count={facts.length}>
@@ -156,6 +159,7 @@
   .act { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; padding: 2px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); cursor: pointer; }
   .act:hover { color: var(--text); border-color: var(--border-strong, var(--border)); }
   .act:disabled { opacity: 0.5; cursor: wait; }
+  .iso { margin: 0 0 8px; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--text-2); }
   .folder-error { margin: 0; color: var(--danger); font-size: var(--fs-caption); line-height: var(--lh-caption); overflow-wrap: anywhere; }
   .ic { margin-top: 2px; color: var(--muted); display: inline-flex; }
   .row-main { min-width: 0; display: grid; }

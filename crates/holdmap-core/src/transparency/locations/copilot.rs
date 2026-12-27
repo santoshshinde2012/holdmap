@@ -224,6 +224,15 @@ pub(super) fn cli() -> Vec<L> {
             K::McpConfig,
             S::Project,
             B::Project,
+            ".copilot/mcp-config.json",
+            Form::File,
+            "mcp-config.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonCopilot)),
+        L::new(
+            K::McpConfig,
+            S::Project,
+            B::Project,
             ".github/mcp.json",
             Form::File,
             "mcp.json",

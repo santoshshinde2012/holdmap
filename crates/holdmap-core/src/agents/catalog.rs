@@ -166,6 +166,19 @@ pub const CATALOG: &[AgentProduct] = &[
         ..product("cursor-agent", "Cursor Agent", "Anysphere", AgentKind::Cli)
     },
     AgentProduct {
+        names: &["grok", "grok-build"],
+        paths: &["/grok-build/", "/.grok/"],
+        entries: &["grok", "grok-build"],
+        bundles: &["Grok Build.app", "Grok.app"],
+        ..product("grok-build", "Grok Build", "SpaceXSI", AgentKind::Cli)
+    },
+    AgentProduct {
+        names: &["agy"],
+        paths: &["/antigravity/", "/.gemini/antigravity"],
+        entries: &["agy"],
+        ..product("agy", "Antigravity CLI", "Google", AgentKind::Cli)
+    },
+    AgentProduct {
         names: &["gemini"],
         paths: &["/@google/gemini-cli/", "/gemini-cli/"],
         entries: &["gemini"],

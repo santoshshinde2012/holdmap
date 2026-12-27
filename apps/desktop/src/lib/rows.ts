@@ -38,6 +38,7 @@ export function rowBadges(e: PortEntry, links = 0, marks: { fresh?: boolean; con
     out.push({ id: "exposed", label: "Exposed", tone: "amber", icon: "globe", tip: `Bound to ${e.addresses.join(", ")}: reachable from your network` });
   if (e.protected) out.push({ id: "protected", label: "Protected", tone: "neutral", icon: "lock", tip: "Protected: holdmap won't stop this without an explicit override" });
   if (e.container) out.push({ id: "container", label: cap(e.container.runtime), tone: "blue", icon: "box", tip: `Container ${e.container.name} (${e.container.image})` });
+  if (e.worktree) out.push({ id: "worktree", label: e.worktree.name === "main" ? e.worktree.repo : `${e.worktree.repo} · ${e.worktree.name}`, tone: "quiet", tip: `Worktree ${e.worktree.path}${e.worktree.branch ? ` (${e.worktree.branch})` : ""}` });
   if (!e.is_mine && e.user) out.push({ id: "user", label: e.user, tone: "neutral", icon: "user", tip: `Owned by ${e.user}` });
   if (links > 0) out.push({ id: "links", label: String(links), tone: "quiet", icon: "graph", tip: `${links} connected service${links === 1 ? "" : "s"} — see the graph view` });
   // Only badge really heavy apps so the column stays quiet for ordinary tools.

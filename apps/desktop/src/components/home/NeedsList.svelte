@@ -27,6 +27,7 @@
   const RULE: Record<string, string> = {
     exposed: "Exposed", root: "Root", elevated: "Wider access", settings: "Settings", unpinned: "Unpinned MCP",
     "exposed-port": "Exposed ports", leftover: "Leftover servers", "rising-ram": "Rising RAM", "trust-changed": "Changed trust", analyzer: "Findings",
+    "worktree-collision": "Worktree ports", "leftover-worktree": "Leftover worktrees", "orphan-child": "Orphaned tools", "supply-chain": "Supply chain", "remote-mcp": "Remote MCP",
   };
   function hide(item: AttentionItem, until: "hour" | "restart") {
     snooze(item.id, until === "hour" ? Date.now() : "restart");

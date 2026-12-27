@@ -65,6 +65,7 @@ export const MOCK_SNAPSHOT: Snapshot = {
       is_dev: true,
       app_memory_bytes: 1.18e9,
       helper_count: 3,
+      worktree: { repo: "shop-web", repo_root: "/Users/dev/code/shop-web", name: "main", path: "/Users/dev/code/shop-web", branch: "feat/checkout", kind: "main" },
     }),
     entry({
       port: 3001,
@@ -81,6 +82,7 @@ export const MOCK_SNAPSHOT: Snapshot = {
       process: proc(45173, "node", "node node_modules/.bin/vite dev", "/Users/dev/code/docs", 900, 180e6),
       project: { name: "docs", root: "/Users/dev/code/docs", kind: "package.json", git_branch: "main" },
       framework: { name: "Vite", category: "dev_server" },
+      worktree: { repo: "docs", repo_root: "/Users/dev/code/docs", name: "main", path: "/Users/dev/code/docs", branch: "main", kind: "main" },
       label: "Vite · docs (main)",
       is_dev: true,
     }),
@@ -94,6 +96,7 @@ export const MOCK_SNAPSHOT: Snapshot = {
       framework: { name: "Django", category: "dev_server" },
       label: "Django · ml-service (exp/embeddings)",
       is_dev: true,
+      worktree: { repo: "ml-service", repo_root: "/Users/dev/code/ml-service", name: "embeddings", path: "/Users/dev/code/ml-service-embeddings", branch: "exp/embeddings", kind: "linked" },
     }),
     entry({
       port: 5432,

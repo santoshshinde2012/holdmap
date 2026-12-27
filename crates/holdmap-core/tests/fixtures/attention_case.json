@@ -33,7 +33,7 @@
     "cwd": "/Users/dev/code/shop-web",
     "uid": 501,
     "user": "dev",
-    "start_time": 1798218355,
+    "start_time": 1798354052,
     "start_token": 1000,
     "memory_bytes": 412000000
    },
@@ -54,7 +54,15 @@
    "protected": false,
    "port": 3000,
    "app_memory_bytes": 1180000000,
-   "helper_count": 3
+   "helper_count": 3,
+   "worktree": {
+    "repo": "shop-web",
+    "repo_root": "/Users/dev/code/shop-web",
+    "name": "main",
+    "path": "/Users/dev/code/shop-web",
+    "branch": "feat/checkout",
+    "kind": "main"
+   }
   },
   {
    "id": "tcp:3001:43001:LISTEN",
@@ -88,7 +96,7 @@
     "cwd": "/Users/dev/code/shop-api",
     "uid": 501,
     "user": "dev",
-    "start_time": 1798218475,
+    "start_time": 1798354172,
     "start_token": 1001,
     "memory_bytes": 96000000
    },
@@ -140,7 +148,7 @@
     "cwd": "/Users/dev/code/docs",
     "uid": 501,
     "user": "dev",
-    "start_time": 1798224875,
+    "start_time": 1798360572,
     "start_token": 1002,
     "memory_bytes": 180000000
    },
@@ -159,7 +167,15 @@
    "is_dev": true,
    "is_mine": true,
    "protected": false,
-   "port": 5173
+   "port": 5173,
+   "worktree": {
+    "repo": "docs",
+    "repo_root": "/Users/dev/code/docs",
+    "name": "main",
+    "path": "/Users/dev/code/docs",
+    "branch": "main",
+    "kind": "main"
+   }
   },
   {
    "id": "tcp:8000:48000:LISTEN",
@@ -193,7 +209,7 @@
     "cwd": "/Users/dev/code/ml-service",
     "uid": 501,
     "user": "dev",
-    "start_time": 1798052975,
+    "start_time": 1798188672,
     "start_token": 1003,
     "memory_bytes": 140000000
    },
@@ -212,7 +228,15 @@
    "is_dev": true,
    "is_mine": true,
    "protected": false,
-   "port": 8000
+   "port": 8000,
+   "worktree": {
+    "repo": "ml-service",
+    "repo_root": "/Users/dev/code/ml-service",
+    "name": "embeddings",
+    "path": "/Users/dev/code/ml-service-embeddings",
+    "branch": "exp/embeddings",
+    "kind": "linked"
+   }
   }
  ],
  "report": {
@@ -226,7 +250,7 @@
     "pid": 51200,
     "process_name": "claude",
     "command": "claude --permission-mode acceptEdits",
-    "started_at": 1798220375,
+    "started_at": 1798356072,
     "parent": "agent:52000",
     "memory_bytes": 520000000,
     "cpu_percent": 3.4,
@@ -408,6 +432,22 @@
       }
      ]
     },
+    "isolation": {
+     "boundary": "seatbelt",
+     "evidence": "observed",
+     "summary": "Runs inside macOS Seatbelt.",
+     "published_ports": [
+      3001
+     ]
+    },
+    "worktree": {
+     "repo": "shop-api",
+     "repo_root": "/Users/dev/code/shop-api",
+     "name": "main",
+     "path": "/Users/dev/code/shop-api",
+     "branch": "main",
+     "kind": "main"
+    },
     "capabilities": {
      "inspected": true,
      "mcp_servers": [
@@ -461,10 +501,11 @@
        "scope": "user",
        "source_path": "/Users/dev/.claude.json",
        "project_path": null,
-       "transport": "http",
+       "transport": "sse",
        "enabled": null,
        "evidence": "observed",
        "remote_host": "mcp.linear.app",
+       "remote_scheme": "https",
        "env_names": [],
        "header_names": [
         "Authorization"
@@ -613,7 +654,7 @@
     "pid": 52000,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1798139375,
+    "started_at": 1798275072,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -974,6 +1015,23 @@
       }
      ]
     },
+    "isolation": {
+     "boundary": "host",
+     "evidence": "observed",
+     "summary": "Runs on the host; no sandbox or container runtime was seen.",
+     "published_ports": [
+      3000,
+      5173
+     ]
+    },
+    "worktree": {
+     "repo": "shop-web",
+     "repo_root": "/Users/dev/code/shop-web",
+     "name": "main",
+     "path": "/Users/dev/code/shop-web",
+     "branch": "feat/checkout",
+     "kind": "main"
+    },
     "capabilities": {
      "inspected": true,
      "mcp_servers": [
@@ -987,6 +1045,7 @@
        "enabled": true,
        "evidence": "observed",
        "remote_host": "api.githubcopilot.com",
+       "remote_scheme": "https",
        "header_names": [
         "Authorization"
        ],
@@ -1103,7 +1162,7 @@
     "pid": 48000,
     "process_name": "Docker Desktop",
     "command": "/Applications/Docker.app/Contents/MacOS/Docker Desktop",
-    "started_at": 1798052975,
+    "started_at": 1798188672,
     "parent": null,
     "memory_bytes": 1100000000,
     "cpu_percent": 2,
@@ -1208,6 +1267,14 @@
       }
      ]
     },
+    "isolation": {
+     "boundary": "container",
+     "evidence": "observed",
+     "summary": "Runs inside a container runtime.",
+     "published_ports": [
+      5432
+     ]
+    },
     "capabilities": {
      "inspected": false,
      "mcp_servers": [],
@@ -1228,7 +1295,7 @@
     "pid": 1,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1798139375,
+    "started_at": 1798275072,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -1564,6 +1631,23 @@
       }
      ]
     },
+    "isolation": {
+     "boundary": "host",
+     "evidence": "observed",
+     "summary": "Runs on the host; no sandbox or container runtime was seen.",
+     "published_ports": [
+      3000,
+      5173
+     ]
+    },
+    "worktree": {
+     "repo": "shop-web",
+     "repo_root": "/Users/dev/code/shop-web",
+     "name": "main",
+     "path": "/Users/dev/code/shop-web",
+     "branch": "feat/checkout",
+     "kind": "main"
+    },
     "capabilities": {
      "inspected": true,
      "mcp_servers": [
@@ -1577,6 +1661,7 @@
        "enabled": true,
        "evidence": "observed",
        "remote_host": "api.githubcopilot.com",
+       "remote_scheme": "https",
        "header_names": [
         "Authorization"
        ],
@@ -1693,7 +1778,7 @@
     "pid": 2,
     "process_name": "Cursor",
     "command": "/Applications/Cursor.app/Contents/MacOS/Cursor",
-    "started_at": 1798139375,
+    "started_at": 1798275072,
     "parent": null,
     "memory_bytes": 2400000000,
     "cpu_percent": 6.2,
@@ -2005,6 +2090,23 @@
       }
      ]
     },
+    "isolation": {
+     "boundary": "host",
+     "evidence": "observed",
+     "summary": "Runs on the host; no sandbox or container runtime was seen.",
+     "published_ports": [
+      3000,
+      5173
+     ]
+    },
+    "worktree": {
+     "repo": "shop-web",
+     "repo_root": "/Users/dev/code/shop-web",
+     "name": "main",
+     "path": "/Users/dev/code/shop-web",
+     "branch": "feat/checkout",
+     "kind": "main"
+    },
     "capabilities": {
      "inspected": true,
      "mcp_servers": [
@@ -2018,6 +2120,7 @@
        "enabled": true,
        "evidence": "observed",
        "remote_host": "api.githubcopilot.com",
+       "remote_scheme": "https",
        "header_names": [
         "Authorization"
        ],
@@ -2163,7 +2266,149 @@
    }
   ],
   "platform": "macos",
-  "taken_at_ms": 1798225775962,
+  "taken_at_ms": 1798361472378,
+  "worktrees": {
+   "repos": [
+    {
+     "repo": "shop-web",
+     "repo_root": "/Users/dev/code/shop-web",
+     "worktrees": [
+      {
+       "repo": "shop-web",
+       "name": "main",
+       "path": "/Users/dev/code/shop-web",
+       "branch": "feat/checkout",
+       "kind": "main",
+       "agents": [
+        "agent:52000"
+       ],
+       "ports": [
+        3000
+       ],
+       "leftover": false
+      },
+      {
+       "repo": "shop-web",
+       "name": "checkout",
+       "path": "/Users/dev/code/shop-web-checkout",
+       "branch": "feat/checkout",
+       "kind": "linked",
+       "agents": [],
+       "ports": [
+        3000
+       ],
+       "leftover": true
+      }
+     ]
+    },
+    {
+     "repo": "ml-service",
+     "repo_root": "/Users/dev/code/ml-service",
+     "worktrees": [
+      {
+       "repo": "ml-service",
+       "name": "embeddings",
+       "path": "/Users/dev/code/ml-service-embeddings",
+       "branch": "exp/embeddings",
+       "kind": "linked",
+       "agents": [],
+       "ports": [
+        8000
+       ],
+       "leftover": true
+      }
+     ]
+    }
+   ],
+   "collisions": [
+    {
+     "repo": "shop-web",
+     "port": 3000,
+     "worktrees": [
+      "checkout",
+      "main"
+     ],
+     "entry_ids": [
+      "tcp:3000:43000:LISTEN"
+     ]
+    }
+   ],
+   "leftover": [
+    {
+     "repo": "ml-service",
+     "worktree": "embeddings",
+     "ports": [
+      8000
+     ],
+     "entry_ids": [
+      "tcp:8000:48000:LISTEN"
+     ]
+    }
+   ]
+  },
+  "orphans": [
+   {
+    "id": "orphan:ppid:51999",
+    "session": "ppid:51999",
+    "memory_bytes": 48000000,
+    "cpu_percent": 0.4,
+    "shared": false,
+    "children": [
+     {
+      "pid": 51990,
+      "name": "npx",
+      "kind": "mcp_server"
+     }
+    ],
+    "entry_id": null
+   }
+  ],
+  "inventory": {
+   "remote": [
+    {
+     "name": "github",
+     "agent": "cursor",
+     "host": "api.githubcopilot.com",
+     "scheme": "https",
+     "locality": "remote",
+     "transport": "http",
+     "legacy_sse": false,
+     "auth": "configured",
+     "duplicate": false
+    },
+    {
+     "name": "linear",
+     "agent": "claude-code",
+     "host": "mcp.linear.app",
+     "scheme": "https",
+     "locality": "remote",
+     "transport": "sse",
+     "legacy_sse": true,
+     "auth": "configured",
+     "duplicate": false
+    }
+   ],
+   "launches": [
+    {
+     "package": "@modelcontextprotocol/server-filesystem",
+     "runner": "npx",
+     "pinned": false,
+     "exposure": "unpinned launch",
+     "launchers": [
+      "cursor · /Users/dev/code/shop-web/.cursor/mcp.json"
+     ]
+    },
+    {
+     "package": "@modelcontextprotocol/server-github",
+     "runner": "npx",
+     "pinned": false,
+     "exposure": "unpinned launch",
+     "launchers": [
+      "claude-code · /Users/dev/.claude.json"
+     ]
+    }
+   ]
+  },
   "limits": [
    "Folders are working directories and the agents' recent-project lists; open files aren't collected.",
    "Remote hosts are shown by IP address; holdmap doesn't look names up.",
@@ -2352,6 +2597,17 @@
  },
  "expected": [
   {
+   "id": "orphan:ppid:51999",
+   "rule": "orphan-child",
+   "severity": "high",
+   "title": "1 leftover process after the agent exited",
+   "detail": "npx · RAM 46 MiB · CPU 0%. Review a stop if you no longer need them.",
+   "target": {
+    "view": "list",
+    "entryId": "orphan:ppid:51999"
+   }
+  },
+  {
    "id": "analyzer:claude-code",
    "rule": "analyzer",
    "severity": "high",
@@ -2401,6 +2657,36 @@
    "target": {
     "view": "agents",
     "agentId": "agent:1"
+   }
+  },
+  {
+   "id": "leftover-worktree:ml-service:embeddings",
+   "rule": "leftover-worktree",
+   "severity": "high",
+   "title": "ml-service · embeddings still has servers after its agent exited",
+   "detail": "Ports :8000 are still held. Review a stop if you no longer need them.",
+   "target": {
+    "view": "list",
+    "entryId": "tcp:8000:48000:LISTEN"
+   },
+   "stop": {
+    "kind": "entry",
+    "entryId": "tcp:8000:48000:LISTEN"
+   }
+  },
+  {
+   "id": "worktree-collision:shop-web:tcp:3000",
+   "rule": "worktree-collision",
+   "severity": "high",
+   "title": "shop-web: :3000 is claimed by worktrees checkout and main",
+   "detail": "Two checkouts of the same repository are competing for one port.",
+   "target": {
+    "view": "list",
+    "entryId": "tcp:3000:43000:LISTEN"
+   },
+   "stop": {
+    "kind": "entry",
+    "entryId": "tcp:3000:43000:LISTEN"
    }
   },
   {
@@ -2482,6 +2768,39 @@
    "target": {
     "view": "agents",
     "agentId": "agent:2"
+   }
+  },
+  {
+   "id": "remote-mcp:claude-code:linear:mcp.linear.app",
+   "rule": "remote-mcp",
+   "severity": "medium",
+   "title": "claude-code · linear (mcp.linear.app)",
+   "detail": "legacy HTTP+SSE (deprecated).",
+   "target": {
+    "view": "agents",
+    "agentId": "agent:51200"
+   }
+  },
+  {
+   "id": "supply:npx:@modelcontextprotocol/server-filesystem",
+   "rule": "supply-chain",
+   "severity": "medium",
+   "title": "npx @modelcontextprotocol/server-filesystem is a supply-chain exposure",
+   "detail": "unpinned launch. Who launches this: cursor · /Users/dev/code/shop-web/.cursor/mcp.json.",
+   "target": {
+    "view": "agents",
+    "agentId": "agent:52000"
+   }
+  },
+  {
+   "id": "supply:npx:@modelcontextprotocol/server-github",
+   "rule": "supply-chain",
+   "severity": "medium",
+   "title": "npx @modelcontextprotocol/server-github is a supply-chain exposure",
+   "detail": "unpinned launch. Who launches this: claude-code · /Users/dev/.claude.json.",
+   "target": {
+    "view": "agents",
+    "agentId": "agent:51200"
    }
   }
  ]

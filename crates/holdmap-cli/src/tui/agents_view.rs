@@ -127,6 +127,9 @@ pub(super) fn test_agent(pid: u32, name: &str) -> Agent {
             mine: true,
             facts: Vec::new(),
         },
+        worktree: None,
+        isolation: Default::default(),
+        local_http_port: None,
     }
 }
 

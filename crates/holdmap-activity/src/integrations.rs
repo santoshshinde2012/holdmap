@@ -67,6 +67,7 @@ pub fn setup(
                 ),
                 ("OTEL_LOG_USER_PROMPTS", "0".to_owned()),
                 ("OTEL_LOG_ASSISTANT_RESPONSES", "0".to_owned()),
+                ("OTEL_LOG_TOOL_NAMES", "1".to_owned()),
                 ("OTEL_LOG_TOOL_DETAILS", "0".to_owned()),
                 ("OTEL_LOG_TOOL_CONTENT", "0".to_owned()),
             ];
@@ -75,6 +76,7 @@ pub fn setup(
                  # Run in a new terminal while Holdmap recording stays open.\n\
                  # Review existing telemetry settings before replacing exporters.\n",
             );
+            output.push_str("# OTEL_LOG_TOOL_NAMES=1 records MCP, skill and plugin names only; tool inputs stay off.\n");
             output.push_str("# Remove enabled OTEL_LOG_RAW_API_BODIES from user/managed settings too.\n# If managed policy requires content export or another destination, do not use this recipe.\n");
             for (name, value) in variables {
                 if windows {
@@ -197,6 +199,11 @@ mod tests {
             assert!(example.contains("http/json"));
             assert!(example.contains("/v1/traces"));
             assert!(example.contains("ENHANCED_TELEMETRY_BETA"));
+            assert!(example.contains(if windows {
+                "OTEL_LOG_TOOL_NAMES = '1'"
+            } else {
+                "OTEL_LOG_TOOL_NAMES='1'"
+            }));
             for flag in [
                 "OTEL_LOG_USER_PROMPTS",
                 "OTEL_LOG_ASSISTANT_RESPONSES",

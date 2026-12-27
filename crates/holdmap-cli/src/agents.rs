@@ -380,6 +380,13 @@ fn render_overview(r: &AgentsReport) -> String {
         } else if !a.access.mine {
             meta.push(a.access.user.as_deref().unwrap_or("unknown account").into());
         }
+        meta.push(format!("isolation {}", a.isolation.boundary.label()));
+        if let Some(wt) = &a.worktree {
+            meta.push(format!("{} · {}", wt.repo, wt.name));
+        }
+        if let Some(port) = a.local_http_port {
+            meta.push(format!("HTTP :{port}"));
+        }
         out.push_str(&format!(
             "{}  {}\n",
             paint(printable(&a.name), S::Bold),
@@ -928,6 +935,9 @@ mod tests {
                     evidence: Evidence::Unknown,
                 }],
             },
+            worktree: None,
+            isolation: Default::default(),
+            local_http_port: None,
         }
     }
 
@@ -943,6 +953,7 @@ mod tests {
             taken_at_ms: 0,
             limits: vec!["Chats are never read.".into()],
             memory: Vec::new(),
+            ..AgentsReport::default()
         };
         let text = render(&r, false, Some("claude-code"));
         assert!(text.contains("Claude Code  pid 42 · terminal agent · Vendor · you (dev)"));
@@ -979,6 +990,7 @@ mod tests {
                 taken_at_ms: 0,
                 limits: vec![],
                 memory: Vec::new(),
+                ..AgentsReport::default()
             },
             false,
             None,

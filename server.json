@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.santoshshinde2012/holdmap",
+  "title": "Holdmap",
+  "description": "See which agent, tool or app holds every port, and stop only what you mean to.",
+  "version": "0.15.0",
+  "websiteUrl": "https://santoshshinde2012.github.io/holdmap/docs/mcp/",
+  "repository": {
+    "url": "https://github.com/santoshshinde2012/holdmap",
+    "source": "github"
+  }
+}

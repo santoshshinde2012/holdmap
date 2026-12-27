@@ -56,6 +56,9 @@ pub fn what_label(e: &PortEntry) -> String {
     if let Some(b) = e.project.as_ref().and_then(|p| p.git_branch.as_ref()) {
         s.push_str(&format!(" ({b})"));
     }
+    if let Some(wt) = &e.worktree {
+        s.push_str(&format!(" · {} · {}", wt.repo, wt.name));
+    }
     if e.protected {
         s.push_str(" [protected]");
     }

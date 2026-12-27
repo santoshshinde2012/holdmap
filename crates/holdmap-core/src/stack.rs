@@ -1084,6 +1084,7 @@ port = 5432
             tunnel: None,
             app_memory_bytes: 0,
             helper_count: 0,
+            worktree: None,
         };
         if let Some(c) = compose {
             e.container = Some(ContainerInfo {

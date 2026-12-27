@@ -30,7 +30,13 @@ use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
 use tools::ToolError;
 
-const SUPPORTED_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+const SUPPORTED_VERSIONS: &[&str] = &[
+    "2026-07-28",
+    "2025-11-25",
+    "2025-06-18",
+    "2025-03-26",
+    "2024-11-05",
+];
 // Bound allocations from a client before parsing or dispatching any request. The oldest
 // supported protocols permit batches, so their work also needs a separate per-frame bound.
 const MAX_FRAME_BYTES: usize = 1024 * 1024;
@@ -87,7 +93,9 @@ struct Session {
 impl Default for Session {
     fn default() -> Self {
         Self {
-            version: SUPPORTED_VERSIONS[0],
+            // Stay on the last handshake-era version until a client negotiates, so
+            // existing stdio clients that skip initialize still see the old result shape.
+            version: "2025-11-25",
             confirmations: confirmation::Confirmations::default(),
             next_call_id: 1,
         }
@@ -213,8 +221,26 @@ impl Session {
         let id = message.get("id")?.clone(); // Valid notifications have no response or side effects.
         let method = message["method"].as_str().expect("validated method");
         let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
+        if let Some(meta) = params.get("_meta") {
+            if let Some(version) = meta
+                .get("io.modelcontextprotocol/protocolVersion")
+                .and_then(Value::as_str)
+            {
+                if let Some(supported) = SUPPORTED_VERSIONS.iter().copied().find(|v| *v == version)
+                {
+                    self.version = supported;
+                } else if version == "2026-07-28" || self.version == "2026-07-28" {
+                    return Some(self.compatible(error(
+                        id,
+                        -32004,
+                        "UnsupportedProtocolVersionError: this server does not support that protocol version",
+                    )));
+                }
+            }
+        }
         let response = match method {
             "initialize" => self.initialize(id, &params),
+            "server/discover" => self.discover(id),
             "ping" => ok(id, json!({})),
             "tools/list" => ok(id, json!({"tools": catalog::list()})),
             "tools/call" => {
@@ -274,6 +300,22 @@ impl Session {
         Some(self.compatible(response))
     }
 
+    fn discover(&self, id: Value) -> Value {
+        ok(
+            id,
+            json!({
+                "supportedVersions": SUPPORTED_VERSIONS,
+                "capabilities": {
+                    "tools": {"listChanged": false},
+                    "resources": {"subscribe": false, "listChanged": false},
+                    "prompts": {"listChanged": false}
+                },
+                "instructions": catalog::INSTRUCTIONS,
+                "serverInfo": {"name": "holdmap", "title": "Holdmap", "version": holdmap_core::VERSION}
+            }),
+        )
+    }
+
     fn initialize(&mut self, id: Value, params: &Value) -> Value {
         let Some(requested) = params["protocolVersion"].as_str() else {
             return error(id, -32602, "initialize requires a string protocolVersion");
@@ -307,6 +349,17 @@ impl Session {
                 .as_object_mut()
                 .expect("JSON-RPC response object")
                 .remove("id");
+        }
+        if self.version >= "2026-07-28" {
+            if let Some(result) = response.get_mut("result").and_then(Value::as_object_mut) {
+                let meta = result.entry("_meta").or_insert_with(|| json!({}));
+                if let Some(obj) = meta.as_object_mut() {
+                    obj.insert(
+                        "io.modelcontextprotocol/serverInfo".into(),
+                        json!({"name": "holdmap", "title": "Holdmap", "version": holdmap_core::VERSION}),
+                    );
+                }
+            }
         }
         if self.version < "2025-06-18" {
             if let Some(result) = response.get_mut("result").and_then(Value::as_object_mut) {

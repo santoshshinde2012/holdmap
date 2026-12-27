@@ -510,7 +510,9 @@ pub fn build_entries_using(
             tunnel,
             app_memory_bytes: app_mem.bytes,
             helper_count: app_mem.helpers,
+            worktree: None,
         });
+        crate::worktree::attach_entry(entries.last_mut().expect("just pushed"));
     }
 
     // Published container ports with no visible host socket (e.g. userland-proxy disabled,
@@ -568,7 +570,9 @@ pub fn build_entries_using(
             tunnel: None,
             app_memory_bytes: 0,
             helper_count: 0,
+            worktree: None,
         });
+        crate::worktree::attach_entry(entries.last_mut().expect("just pushed"));
     }
     entries.sort_by(|a, b| {
         (a.port, a.protocol, !a.state.is_listening(), a.pid).cmp(&(

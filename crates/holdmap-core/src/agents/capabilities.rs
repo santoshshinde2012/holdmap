@@ -52,8 +52,10 @@ pub const CONFIG_FAMILIES: &[&[&str]] = &[
     &["claude-desktop"],
     &["codex", "codex-desktop"],
     &["cursor", "cursor-agent"],
+    &["grok-build"],
     &["windsurf"],
     &["gemini"],
+    &["agy"],
     &["copilot"],
     &["copilot-cli"],
     &["cline"],
@@ -150,6 +152,12 @@ pub struct McpServerCapability {
     /// Whether one of the agent's processes runs it right now.
     #[serde(default)]
     pub runtime: McpRuntime,
+    /// HTTPS vs HTTP for a remote endpoint. Never a URL path.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remote_scheme: Option<crate::inventory::RemoteScheme>,
+    /// Auth field names observed in config (never values).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auth_fields: Vec<String>,
 }
 
 /// Configured launch details of one server, already reduced to exportable metadata.
@@ -160,6 +168,8 @@ struct ServerDetails {
     remote_host: Option<String>,
     env_names: Vec<String>,
     header_names: Vec<String>,
+    remote_scheme: Option<crate::inventory::RemoteScheme>,
+    auth_fields: Vec<String>,
 }
 
 /// A skill file found in a supported directory; only bounded frontmatter metadata is retained.
@@ -807,6 +817,13 @@ impl Inventory<'_> {
             env_names: details.env_names,
             header_names: details.header_names,
             runtime: McpRuntime::default(),
+            remote_scheme: details.remote_scheme.filter(|_| {
+                matches!(
+                    transport,
+                    McpTransport::Http | McpTransport::Sse | McpTransport::Unknown
+                )
+            }),
+            auth_fields: details.auth_fields,
         });
     }
 
@@ -920,16 +937,24 @@ fn json_details(entry: &serde_json::Map<String, serde_json::Value>) -> ServerDet
             .map(|map| map.keys().map(String::as_str).collect())
             .unwrap_or_default()
     };
+    let url = ["url", "httpUrl", "serverUrl"]
+        .iter()
+        .find_map(|key| text(key));
+    let mut auth_fields: Vec<String> = ["oauth", "auth", "authentication", "bearer_token_env_var"]
+        .iter()
+        .filter(|key| entry.contains_key(**key))
+        .map(|key| (*key).to_string())
+        .collect();
+    auth_fields.sort();
     ServerDetails {
         transport: McpTransport::Unknown,
         enabled: None,
         launch: text("command").map(|command| launch::stdio_launch(command, &args)),
-        remote_host: ["url", "httpUrl", "serverUrl"]
-            .iter()
-            .find_map(|key| text(key))
-            .and_then(launch::remote_host),
+        remote_host: url.and_then(launch::remote_host),
         env_names: launch::env_names(keys("env")),
         header_names: launch::header_names(keys("headers")),
+        remote_scheme: url.map(crate::inventory::scheme_of),
+        auth_fields,
     }
 }
 
@@ -951,6 +976,14 @@ fn toml_details(entry: &toml::Table) -> ServerDetails {
         .and_then(toml::Value::as_array)
         .map(|names| names.iter().filter_map(toml::Value::as_str).collect())
         .unwrap_or_default();
+    let url = entry.get("url").and_then(toml::Value::as_str);
+    let mut auth_fields: Vec<String> =
+        ["oauth", "auth", "bearer_token_env_var", "bearer_token_file"]
+            .iter()
+            .filter(|key| entry.contains_key(**key))
+            .map(|key| (*key).to_string())
+            .collect();
+    auth_fields.sort();
     ServerDetails {
         transport: McpTransport::Unknown,
         enabled: None,
@@ -958,16 +991,15 @@ fn toml_details(entry: &toml::Table) -> ServerDetails {
             .get("command")
             .and_then(toml::Value::as_str)
             .map(|command| launch::stdio_launch(command, &args)),
-        remote_host: entry
-            .get("url")
-            .and_then(toml::Value::as_str)
-            .and_then(launch::remote_host),
+        remote_host: url.and_then(launch::remote_host),
         env_names: launch::env_names(keys("env").into_iter().chain(forwarded)),
         header_names: launch::header_names(
             keys("http_headers")
                 .into_iter()
                 .chain(keys("env_http_headers")),
         ),
+        remote_scheme: url.map(crate::inventory::scheme_of),
+        auth_fields,
     }
 }
 
@@ -986,7 +1018,7 @@ fn json_transport(
         .iter()
         .any(|key| entry.contains_key(*key) && !nonempty_key(entry, key))
         || http_url && product != "gemini"
-        || server_url && product != "windsurf"
+        || server_url && !matches!(product, "windsurf" | "agy" | "gemini")
         || [command, url, http_url, server_url]
             .into_iter()
             .filter(|present| *present)

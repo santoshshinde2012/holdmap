@@ -32,15 +32,15 @@ describe("attention", () => {
     const first = report.agents[0];
     const port = { ...first.ports[0] ?? { entry_id: "x", port: 5173, protocol: "tcp", pid: 1, process: null, label: "vite", role: "dev_server", project: null, framework: null }, exposure: "all_interfaces" as const };
     const r = withAgent({ access: { ...first.access, root: true }, ports: [port] });
-    const items = attention([], r);
-    expect(items.slice(0, 2).map((i) => i.id).sort()).toEqual([`exposed:${first.id}`, `root:${first.id}`]);
+    const items = attention([], r).filter((i) => i.id === `exposed:${first.id}` || i.id === `root:${first.id}`);
+    expect(items.map((i) => i.id).sort()).toEqual([`exposed:${first.id}`, `root:${first.id}`]);
     expect(items[0].severity).toBe("high");
     expect(items[0].target).toEqual({ view: "agents", agentId: first.id });
   });
 
   it("reports an exposed dev server not owned by an agent, linking to the port", () => {
     const e: PortEntry = { ...entries[0], id: "loose", is_dev: true, exposure: "all_interfaces" };
-    const items = attention([e], { ...report, agents: [] });
+    const items = attention([e], { ...report, agents: [], worktrees: undefined, orphans: [], inventory: undefined });
     expect(items).toEqual([expect.objectContaining({ id: "exposed-port:loose", target: { view: "list", entryId: "loose" } })]);
   });
 
@@ -66,7 +66,7 @@ describe("configuration rules", () => {
       mcp_servers: [{ id: "g", name: "github", scope: "user", source_path: "/h/.claude.json", project_path: null, transport: "stdio", enabled: null, evidence: "observed", launch: { runner: "npx", package: "@modelcontextprotocol/server-github", pinned: false } }],
       settings: [{ key: "permissions.defaultMode", value: "bypassPermissions", scope: "user", source_path: "/Users/dev/.claude/settings.json" }],
     } }, inspected);
-    const items = attention([], r).filter((i) => i.target.view === "agents" && i.target.agentId === first.id);
+    const items = attention([], r).filter((i) => i.target.view === "agents" && i.target.agentId === first.id && (i.rule === "settings" || i.rule === "unpinned"));
     expect(items.map((i) => i.rule).sort()).toEqual(["settings", "unpinned"]);
     expect(items.find((i) => i.rule === "unpinned")!.detail).toBe("github (npx @modelcontextprotocol/server-github) can change on the next launch.");
     expect(items.find((i) => i.rule === "settings")!.detail).toBe("permissions.defaultMode = bypassPermissions in .claude/settings.json");
@@ -89,7 +89,7 @@ describe("overview rail and actions", () => {
   it("offers a stop plan only where stopping is the usual fix", () => {
     const items = attention(entries, mockAgents(undefined, true));
     for (const i of items) {
-      if (i.rule === "exposed" || i.rule === "exposed-port" || i.rule === "leftover") expect(i.stop).toBeTruthy();
+      if (i.rule === "exposed" || i.rule === "exposed-port" || i.rule === "leftover" || i.rule === "worktree-collision" || i.rule === "leftover-worktree") expect(i.stop).toBeTruthy();
       else expect(i.stop).toBeUndefined();
     }
   });

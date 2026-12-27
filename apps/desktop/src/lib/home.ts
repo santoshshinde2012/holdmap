@@ -31,7 +31,7 @@ export interface AttentionItem {
   id: string;
   /** Present when stopping is the usual fix; the app shows the stop plan before anything happens. */
   stop?: AttentionStop;
-  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "leftover" | "rising-ram" | "trust-changed" | "analyzer";
+  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "leftover" | "rising-ram" | "trust-changed" | "analyzer" | "worktree-collision" | "leftover-worktree" | "orphan-child" | "supply-chain" | "remote-mcp";
   severity: "high" | "medium";
   title: string;
   detail: string;
@@ -127,6 +127,34 @@ export function attention(entries: PortEntry[] | null, report: AgentsReport | nu
     const agent = report?.agents.find((a) => a.id === row.agent_id);
     if (!agent) continue;
     items.push({ id: `rising-ram:${agent.id}`, rule: "rising-ram", severity: "medium", title: `${agent.name} RAM is rising`, detail: row.trend.rule, target: { view: "agents", agentId: agent.id } });
+  }
+  for (const c of report?.worktrees?.collisions ?? []) {
+    const entryId = c.entry_ids[0] ?? `tcp:${c.port}`;
+    items.push({ id: `worktree-collision:${c.repo}:tcp:${c.port}`, rule: "worktree-collision", severity: "high", title: `${c.repo}: :${c.port} is claimed by worktrees ${c.worktrees.join(" and ")}`, detail: "Two checkouts of the same repository are competing for one port.", target: { view: "list", entryId }, stop: { kind: "entry", entryId } });
+  }
+  for (const w of report?.worktrees?.leftover ?? []) {
+    const entryId = w.entry_ids[0] ?? w.worktree;
+    items.push({ id: `leftover-worktree:${w.repo}:${w.worktree}`, rule: "leftover-worktree", severity: "high", title: `${w.repo} · ${w.worktree} still has servers after its agent exited`, detail: w.ports.length ? `Ports ${w.ports.map((p) => `:${p}`).join(", ")} are still held. Review a stop if you no longer need them.` : "Processes from that worktree are still running.", target: { view: "list", entryId }, stop: w.entry_ids[0] ? { kind: "entry", entryId: w.entry_ids[0] } : undefined });
+  }
+  for (const g of report?.orphans ?? []) {
+    if (g.shared) continue;
+    const entryId = g.entry_id ?? g.id;
+    items.push({ id: g.id, rule: "orphan-child", severity: "high", title: `${g.children.length} leftover ${g.children.length === 1 ? "process" : "processes"} after the agent exited`, detail: `${g.children.slice(0, 3).map((c) => c.name).join(", ")} · RAM ${Math.round(g.memory_bytes / 1024 / 1024)} MiB · CPU ${Math.round(g.cpu_percent)}%. Review a stop if you no longer need them.`, target: { view: "list", entryId }, stop: g.entry_id ? { kind: "entry", entryId: g.entry_id } : undefined });
+  }
+  for (const l of report?.inventory?.launches ?? []) {
+    if (!l.exposure) continue;
+    const agentId = report?.agents.find((a) => l.launchers[0]?.startsWith(a.product))?.id ?? report?.agents[0]?.id ?? "unknown";
+    items.push({ id: `supply:${l.runner}:${l.package}`, rule: "supply-chain", severity: "medium", title: `${l.runner} ${l.package} is a supply-chain exposure`, detail: `${l.exposure}. Who launches this: ${l.launchers.join("; ")}.`, target: { view: "agents", agentId } });
+  }
+  for (const row of report?.inventory?.remote ?? []) {
+    const reasons: string[] = [];
+    if (row.scheme === "http" && row.locality === "remote") reasons.push("plain HTTP to a remote host");
+    if (row.legacy_sse) reasons.push("legacy HTTP+SSE (deprecated)");
+    if (row.auth === "none" && row.locality === "remote") reasons.push("no auth header or OAuth field names");
+    if (row.duplicate) reasons.push("the same endpoint is configured on more than one agent");
+    if (!reasons.length) continue;
+    const agentId = report?.agents.find((a) => a.product === row.agent)?.id ?? report?.agents[0]?.id ?? "unknown";
+    items.push({ id: `remote-mcp:${row.agent}:${row.name}:${row.host}`, rule: "remote-mcp", severity: reasons.some((r) => r.includes("plain HTTP")) ? "high" : "medium", title: `${row.agent} · ${row.name} (${row.host})`, detail: `${reasons.join("; ")}.`, target: { view: "agents", agentId } });
   }
   for (const change of changed) {
     const kind = change.kind === "skill" ? "skill" : "MCP config";

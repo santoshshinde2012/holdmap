@@ -62,6 +62,9 @@ fn bare_agent(pid: u32, name: &str, processes: Vec<AgentProcess>, tools: Vec<Age
             mine: true,
             facts: Vec::new(),
         },
+        worktree: None,
+        isolation: Default::default(),
+        local_http_port: None,
     }
 }
 
