@@ -204,10 +204,7 @@ builds when Rust or desktop files change, and macOS and Windows desktop builds o
 runs and pull requests labeled `ci-full`. It also runs desktop browser tests, cargo-deny, workflow
 validation and `npm audit` at all severities for both npm lockfiles.
 [Secret scanning](scripts/check-secrets.sh) checks full Git history and
-current source with Gitleaks. [CodeQL](.github/workflows/codeql.yml) covers JavaScript/TypeScript,
-Rust, Python, GitHub Actions and the native capture adapter on `main` and on manual runs.
-A [manual dependency workflow](.github/workflows/security.yml) can recheck advisories without
-waiting for a code change. [Architecture notes](docs/architecture.md)
+current source with Gitleaks. [Architecture notes](docs/architecture.md)
 describe the boundaries and fixtures behind these checks.
 
 PNG snapshots and screen recording are local. App-view snapshots render the

@@ -147,11 +147,9 @@ change; docs-only pull requests still run the Rust tests, because those tests ch
 reference and Markdown links. Release tags build the desktop installers in the release workflow.
 Chromium browser tests run on Linux and gate native builds. Dependency checks include both npm
 lockfiles and the full Cargo workspace, and fail on known advisories at every severity. Gitleaks
-checks the full fetched Git history and current source with redacted findings. CodeQL checks
-Rust, JavaScript/TypeScript, Python, GitHub Actions and the production native capture adapter on
-`main` and on manual runs. A manual dependency workflow can recheck advisories without a source
-change. Repository administrators may still enable Dependabot alerts in GitHub's security
-settings; this repository does not open automated dependency pull requests.
+checks the full fetched Git history and current source with redacted findings. Repository
+administrators may still enable Dependabot alerts in GitHub's security settings; this repository
+does not open automated dependency pull requests.
 
 When the macOS desktop job runs, it also exercises the unchanged updater adapter with a genuine
 Tauri runtime.

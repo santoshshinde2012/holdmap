@@ -10,6 +10,8 @@ All notable changes to holdmap are documented here. The project follows
 
 - CI skips jobs whose inputs did not change, Dependabot no longer opens weekly dependency pull
   requests, and releases are prepared by tagging `vX.Y.Z` after a manual version bump.
+- CodeQL and the manual dependency-audit workflow were removed. CI still runs cargo-deny, npm
+  audit, actionlint and Gitleaks.
 
 ### Fixed
 

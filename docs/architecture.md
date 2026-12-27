@@ -1660,8 +1660,5 @@ Security regressions cover changed confirmation owners, PID reuse, newly protect
 preview expiry/replay/options, bulk previews, linked files, credential forms, terminal controls
 and bounded MCP input. Gitleaks scans full Git history and current source, including new source
 files while excluding ignored build caches. CI uses immutable action SHAs and least-privilege
-tokens; CodeQL covers JavaScript/TypeScript, Rust, Python, Actions and the native capture
-adapter on `main` and on manual runs. CI runs cargo-deny and npm audit when lockfiles or
-supply-chain inputs change, and a manual dependency workflow can recheck advisories without a
-source change. These gates supplement review and the platform limits in
-[SECURITY.md](../SECURITY.md).
+tokens. CI runs cargo-deny and npm audit when lockfiles or supply-chain inputs change. These
+gates supplement review and the platform limits in [SECURITY.md](../SECURITY.md).
