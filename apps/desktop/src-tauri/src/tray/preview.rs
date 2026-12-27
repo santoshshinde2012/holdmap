@@ -31,6 +31,7 @@ fn sample(scan: usize) -> Readings {
         place: place.map(Into::into),
         cpu: wave * share,
         cpu_known: true,
+        cpu_unknown: None,
         memory,
         tool: false,
     };
