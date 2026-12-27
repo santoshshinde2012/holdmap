@@ -40,9 +40,34 @@ fn name_separator(byte: u8) -> bool {
 }
 
 fn credential_prefix(value: &str) -> bool {
-    ["sk-", "xox", "ghp_", "gho_", "github_pat_", "akia", "bearer "]
-        .iter()
-        .any(|prefix| value.starts_with(prefix))
+    [
+        "sk-",
+        "sk-ant-",
+        "sk-proj-",
+        "xai-",
+        "aiza",
+        "hf_",
+        "gsk_",
+        "pplx-",
+        "r8_",
+        "xox",
+        "ghp_",
+        "gho_",
+        "ghu_",
+        "ghs_",
+        "ghr_",
+        "github_pat_",
+        "akia",
+        "npm_",
+        "pypi-",
+        "lin_api_",
+        "sbp_",
+        "sk_live_",
+        "rk_live_",
+        "bearer ",
+    ]
+    .iter()
+    .any(|prefix| value.to_ascii_lowercase().starts_with(prefix))
         || (value.starts_with("eyj") && value.len() > 24)
         // Recognize the common 20-character STS access-key ID shape so ordinary
         // labels such as AsiaHelper or asia_search remain useful source names.

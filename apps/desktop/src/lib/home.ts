@@ -31,7 +31,7 @@ export interface AttentionItem {
   id: string;
   /** Present when stopping is the usual fix; the app shows the stop plan before anything happens. */
   stop?: AttentionStop;
-  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "leftover" | "rising-ram" | "trust-changed" | "analyzer" | "worktree-collision" | "leftover-worktree" | "orphan-child" | "supply-chain" | "remote-mcp";
+  rule: "exposed" | "root" | "elevated" | "settings" | "unpinned" | "exposed-port" | "leftover" | "rising-ram" | "trust-changed" | "analyzer" | "worktree-collision" | "leftover-worktree" | "orphan-child" | "supply-chain" | "remote-mcp" | "repo-posture" | "ai-exposure" | "mcp-launch";
   severity: "high" | "medium";
   title: string;
   detail: string;
@@ -155,6 +155,51 @@ export function attention(entries: PortEntry[] | null, report: AgentsReport | nu
     if (!reasons.length) continue;
     const agentId = report?.agents.find((a) => a.product === row.agent)?.id ?? report?.agents[0]?.id ?? "unknown";
     items.push({ id: `remote-mcp:${row.agent}:${row.name}:${row.host}`, rule: "remote-mcp", severity: reasons.some((r) => r.includes("plain HTTP")) ? "high" : "medium", title: `${row.agent} · ${row.name} (${row.host})`, detail: `${reasons.join("; ")}.`, target: { view: "agents", agentId } });
+  }
+  for (const agent of report?.agents ?? []) {
+    for (const signal of agent.capabilities?.posture ?? []) {
+      const title = signal.kind === "hooks" ? `${agent.name} has repo-defined lifecycle hooks`
+        : signal.kind === "mcp_auto_approve" ? `${agent.name} auto-approves project MCP servers`
+        : signal.kind === "endpoint_override" ? `${agent.name} overrides an API endpoint in repo config`
+        : `${agent.name} widens approvals in config`;
+      const detail = signal.kind === "hooks"
+        ? `${signal.count} hook event${signal.count === 1 ? "" : "s"} (${signal.names.join(", ")}). Command bodies are not shown.`
+        : `${signal.names.join(", ")}${signal.repo_override ? " (repo override)" : ""}. Values are not shown.`;
+      items.push({ id: `repo-posture:${agent.id}:${signal.kind}:${signal.source_path}`, rule: "repo-posture", severity: signal.kind === "auto_approve" ? "medium" : "high", title, detail, target: { view: "agents", agentId: agent.id } });
+    }
+    const names = new Map<string, Set<string>>();
+    for (const server of agent.capabilities?.mcp_servers ?? []) {
+      const scopes = names.get(server.name) ?? new Set<string>();
+      scopes.add(server.scope);
+      names.set(server.name, scopes);
+      if (server.launch_risk) {
+        items.push({ id: `mcp-launch:${agent.id}:${server.id}`, rule: "mcp-launch", severity: "high", title: `${agent.name} · ${server.name} uses a ${server.launch_risk} launch`, detail: `${server.scope} stdio server from ${server.source_path.split("/").slice(-2).join("/")}. The command body is not shown.`, target: { view: "agents", agentId: agent.id } });
+      }
+    }
+    for (const [name, scopes] of names) {
+      if (scopes.size > 1) items.push({ id: `mcp-launch:${agent.id}:${name}:shadow`, rule: "mcp-launch", severity: "medium", title: `${agent.name} · ${name} is defined in more than one scope`, detail: `The same MCP name appears as ${[...scopes].join(" and ")}.`, target: { view: "agents", agentId: agent.id } });
+    }
+  }
+  for (const e of entries ?? []) {
+    if (e.state !== "listen" && e.state !== "bound") continue;
+    const text = `${e.label} ${e.process?.name ?? ""} ${e.framework?.name ?? ""}`.toLowerCase();
+    const label = text.includes("ollama") || e.port === 11434 ? "Ollama"
+      : text.includes("lm studio") || text.includes("lmstudio") ? "LM Studio"
+      : text.includes("opencode") || e.port === 4096 ? "OpenCode"
+      : text.includes("inspector") || e.port === 6274 || e.port === 6277 ? "MCP Inspector"
+      : text.includes("mcp") && (text.includes("http") || text.includes("sse")) ? "MCP HTTP server"
+      : null;
+    if (!label) continue;
+    const loopbackRisk = e.port === 4096 || e.port === 6274 || e.port === 6277;
+    if (e.exposure === "loopback" && !loopbackRisk) continue;
+    items.push({
+      id: `ai-exposure:${e.id}`, rule: "ai-exposure",
+      severity: e.exposure === "loopback" ? "medium" : "high",
+      title: e.exposure === "loopback" ? `${label} on :${e.port} is a local agent control server` : `${label} on :${e.port} is reachable beyond this machine`,
+      detail: e.exposure === "loopback" ? "Loopback does not stop another local process or a DNS-rebinding page from reaching this control port." : `Bound to ${e.addresses.join(", ")}. Local AI daemons and agent HTTP servers should stay on loopback.`,
+      target: { view: "list", entryId: e.id },
+      stop: { kind: "entry", entryId: e.id },
+    });
   }
   for (const change of changed) {
     const kind = change.kind === "skill" ? "skill" : "MCP config";

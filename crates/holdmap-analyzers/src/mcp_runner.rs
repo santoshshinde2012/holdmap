@@ -285,6 +285,9 @@ impl AnalyzerRunner for McpRunner {
                     if st.settings_left_out > 0 {
                         notes.push(settings_note(st.settings_left_out));
                     }
+                    if st.links_left_out > 0 {
+                        notes.push(crate::cli_runner::links_note(st.links_left_out));
+                    }
                     pre_notes.push(notes);
                     staged.push(Ok(to));
                 }

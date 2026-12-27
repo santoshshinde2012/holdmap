@@ -13,6 +13,7 @@ import type { RunRecord } from "./analyzers";
 
 const SKILLSPECTOR = "nvidia.skillspector";
 const OSV = "holdmap.osv";
+const UNICODE = "holdmap.unicode";
 const RUN_AT = Date.UTC(2026, 9, 17, 9, 30);
 
 const BASE: Record<string, Omit<AnalyzerView, "state" | "approved_at_ms" | "last_run" | "version">> = {
@@ -21,6 +22,12 @@ const BASE: Record<string, Omit<AnalyzerView, "state" | "approved_at_ms" | "last
     summary: "Checks pinned npm and PyPI packages that your MCP servers launch against the OSV.dev vulnerability database.",
     changes: [], sandbox: "basic", binary: null, output_format: "osv",
     permissions: { read: [], network: ["api.osv.dev"], network_reason: "OSV.dev is a public vulnerability database run by Google; the lookup happens there.", sends: ["The ecosystem, name and exact version of each pinned package. Nothing else: no paths, file contents, environment or machine details."], spawns_mcp_servers: false },
+  },
+  [UNICODE]: {
+    id: UNICODE, name: "Unicode smuggling check", publisher: "holdmap", license: "Apache-2.0", homepage: "https://github.com/santoshshinde2012/holdmap", install: null, kind: "builtin",
+    summary: "Looks for Unicode Tag, bidi and zero-width smuggling in staged skill and instruction files. Reports path, line, class and count only.",
+    changes: [], sandbox: "basic", binary: null, output_format: "holdmap-json",
+    permissions: { read: ["{subject.dir}"], network: [], network_reason: null, sends: [], spawns_mcp_servers: false },
   },
   [SKILLSPECTOR]: {
     id: SKILLSPECTOR, name: "SkillSpector", publisher: "NVIDIA", license: "Apache-2.0", homepage: "https://github.com/NVIDIA/SkillSpector", kind: "cli",
@@ -201,7 +208,7 @@ export class DemoAnalyzers {
   }
 
   list(): AnalyzerView[] {
-    return [SKILLSPECTOR, OSV, ...this.user.keys(), ...this.mcp.keys()].map((id) => this.view(id));
+    return [SKILLSPECTOR, OSV, UNICODE, ...this.user.keys(), ...this.mcp.keys()].map((id) => this.view(id));
   }
 
   /** Simulated "Add your own analyzer": checks the manifest like holdmap; nothing is installed. */
@@ -507,6 +514,7 @@ export class DemoAnalyzers {
     const result = user
       ? { analyzer: id, analyzer_version: null, run_at_ms: Date.now(), status: "complete" as const, coverage: null, subjects: this.skills(report).map((s) => s.subject), findings: [], details: [], notes: [`Browser demo: ${user.kind === "mcp" ? "no MCP server was started" : "nothing was run"}; this is a sample result.`] }
       : id === OSV ? osvResult(report)
+      : id === UNICODE ? { analyzer: UNICODE, analyzer_version: null, run_at_ms: Date.now(), status: "complete" as const, coverage: null, subjects: this.skills(report).map((s) => s.subject), findings: [], details: [], notes: ["Browser demo: sample Unicode check; no file bodies are shown."] }
       : demoNoSkills ? { ...skillspectorResult(), run_at_ms: Date.now(), subjects: [], findings: [], details: [], notes: [noSkillsNote(report)] }
       : varied(skillspectorResult(), this.rescans++);
     const withChanges = withRunChanges(this.results.get(id), result);

@@ -232,7 +232,7 @@ export function analyzerCards(analyzers: AnalyzerView[], presets: PresetView[]):
   const cards: AnalyzerCard[] = analyzers.map((a) => {
     const status: CardStatus = a.state === "approved" ? "on" : a.state === "changed" ? "changed" : a.state === "not_installed" ? "not_installed" : "off";
     const action: CardAction = status === "on" ? "run" : status === "changed" ? "review" : status === "not_installed" ? "install" : "enable";
-    return card(a.id, a.name, a.publisher, a.summary, a.kind === "builtin" ? "MCP packages" : "Skills", status, action, a.permissions.network, a.last_run?.run_at_ms ?? null, a.last_run ? total(a.last_run.open) : 0);
+    return card(a.id, a.name, a.publisher, a.summary, a.id === "holdmap.osv" ? "MCP packages" : "Skills", status, action, a.permissions.network, a.last_run?.run_at_ms ?? null, a.last_run ? total(a.last_run.open) : 0);
   });
   for (const p of presets) {
     if (p.added || analyzers.some((a) => a.id === p.id)) continue;

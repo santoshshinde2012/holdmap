@@ -31,7 +31,26 @@ pub const SOURCES: &[&str] = &[
 ];
 
 /// Built-in analyzers holdmap implements; a catalog can't introduce new ones.
-const BUILTINS: &[&str] = &["holdmap.osv"];
+const BUILTINS: &[&str] = &["holdmap.osv", "holdmap.unicode"];
+
+/// First-party built-ins shipped with the binary. The signed catalog stays the source for
+/// SkillSpector and OSV; this extra analyzer does not require a catalog re-sign.
+pub fn first_party() -> Vec<AnalyzerManifest> {
+    vec![
+        AnalyzerManifest::parse_bundled(include_str!("../manifests/holdmap.unicode.toml"))
+            .expect("the unicode analyzer manifest is valid"),
+    ]
+}
+
+/// Append first-party built-ins that the signed catalog does not list.
+pub fn with_first_party(mut manifests: Vec<AnalyzerManifest>) -> Vec<AnalyzerManifest> {
+    for extra in first_party() {
+        if !manifests.iter().any(|manifest| manifest.id == extra.id) {
+            manifests.push(extra);
+        }
+    }
+    manifests
+}
 
 /// A catalog file plus its detached signature, as stored and transported.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

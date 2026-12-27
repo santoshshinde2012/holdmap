@@ -162,6 +162,7 @@ mod tests {
             runtime: McpRuntime::default(),
             remote_scheme: None,
             auth_fields: vec![],
+            launch_risk: None,
         }
     }
 

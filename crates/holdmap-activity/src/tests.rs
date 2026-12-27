@@ -1031,11 +1031,32 @@ fn http_rejects_unauthorized_browser_remote_and_ambiguous_requests() {
             403,
         ),
         (
+            valid.replace(&format!("Host: {}\r\n", address(&credentials)), ""),
+            403,
+        ),
+        (
+            valid.replace(
+                &address(&credentials).to_string(),
+                &format!("evil.example:{}", address(&credentials).port()),
+            ),
+            403,
+        ),
+        (
             request(
                 &credentials,
                 "POST",
                 "/v1/snapshot",
                 "Origin: http://localhost\r\n",
+                "{}",
+            ),
+            403,
+        ),
+        (
+            request(
+                &credentials,
+                "POST",
+                "/v1/snapshot",
+                "Origin: https://evil.example\r\n",
                 "{}",
             ),
             403,

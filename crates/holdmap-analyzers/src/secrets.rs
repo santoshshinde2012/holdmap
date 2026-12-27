@@ -151,25 +151,82 @@ impl SecretStore for MemorySecrets {
     }
 }
 
-/// The OS keychain via the `keyring` crate: one entry per analyzer and name, under the
-/// service `holdmap.analyzer.<id>`.
+/// The OS keychain: one entry per analyzer and name, under the service
+/// `holdmap.analyzer.<id>`. Uses the keyring 4 credential stores directly so Linux can
+/// select Secret Service store 2 and patched zbus 6.
 #[cfg(feature = "keychain")]
 #[derive(Debug, Default, Clone, Copy)]
 pub struct KeyringSecrets;
 
 #[cfg(feature = "keychain")]
+type KeyringEntry = keyring_core::Entry;
+#[cfg(feature = "keychain")]
+type KeyringError = keyring_core::Error;
+
+#[cfg(feature = "keychain")]
 impl KeyringSecrets {
-    fn entry(analyzer: &str, name: &str) -> Result<keyring::Entry, SecretError> {
-        keyring::Entry::new(&service_name(analyzer), name).map_err(keyring_error)
+    fn entry(analyzer: &str, name: &str) -> Result<KeyringEntry, SecretError> {
+        ensure_store()?;
+        KeyringEntry::new(&service_name(analyzer), name).map_err(keyring_error)
     }
 }
 
 #[cfg(feature = "keychain")]
-fn keyring_error(e: keyring::Error) -> SecretError {
+fn ensure_store() -> Result<(), SecretError> {
+    use std::sync::OnceLock;
+    static STORE: OnceLock<Result<(), String>> = OnceLock::new();
+    match STORE.get_or_init(|| set_platform_store().map_err(|e| e.to_string())) {
+        Ok(()) => Ok(()),
+        Err(message) => Err(SecretError::Unavailable(message.clone())),
+    }
+}
+
+#[cfg(all(feature = "keychain", target_os = "macos"))]
+fn set_platform_store() -> Result<(), KeyringError> {
+    let store = apple_native_keyring_store::keychain::Store::new()?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(all(feature = "keychain", windows))]
+fn set_platform_store() -> Result<(), KeyringError> {
+    let store = windows_native_keyring_store::Store::new()?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(all(
+    feature = "keychain",
+    unix,
+    not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+))]
+fn set_platform_store() -> Result<(), KeyringError> {
+    let store = zbus_secret_service_keyring_store::Store::new()?;
+    keyring_core::set_default_store(store);
+    Ok(())
+}
+
+#[cfg(all(
+    feature = "keychain",
+    not(any(
+        target_os = "macos",
+        windows,
+        all(
+            unix,
+            not(any(target_os = "macos", target_os = "ios", target_os = "android"))
+        )
+    ))
+))]
+fn set_platform_store() -> Result<(), KeyringError> {
+    Err(KeyringError::NoDefaultStore)
+}
+
+#[cfg(feature = "keychain")]
+fn keyring_error(e: KeyringError) -> SecretError {
     match e {
-        keyring::Error::PlatformFailure(_) | keyring::Error::NoStorageAccess(_) => {
-            SecretError::Unavailable(e.to_string())
-        }
+        KeyringError::PlatformFailure(_)
+        | KeyringError::NoStorageAccess(_)
+        | KeyringError::NoDefaultStore => SecretError::Unavailable(e.to_string()),
         other => SecretError::Keychain(other.to_string()),
     }
 }
@@ -179,7 +236,7 @@ impl SecretStore for KeyringSecrets {
     fn get(&self, analyzer: &str, name: &str) -> Result<Option<Secret>, SecretError> {
         match Self::entry(analyzer, name)?.get_password() {
             Ok(v) => Ok(Some(Secret::new(v))),
-            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(KeyringError::NoEntry) => Ok(None),
             Err(e) => Err(keyring_error(e)),
         }
     }
@@ -191,7 +248,7 @@ impl SecretStore for KeyringSecrets {
     fn delete(&self, analyzer: &str, name: &str) -> Result<bool, SecretError> {
         match Self::entry(analyzer, name)?.delete_credential() {
             Ok(()) => Ok(true),
-            Err(keyring::Error::NoEntry) => Ok(false),
+            Err(KeyringError::NoEntry) => Ok(false),
             Err(e) => Err(keyring_error(e)),
         }
     }

@@ -27,6 +27,7 @@ python3 scripts/test-release-recovery.py
 python3 scripts/test-check-cross.py
 python3 scripts/verify-vendored-glib.py
 python3 scripts/verify-vendored-global-hotkey.py
+python3 scripts/verify-vendored-notification.py
 actionlint
 git diff --check
 

@@ -53,6 +53,37 @@ pub struct McpLaunch {
     pub pinned: Option<bool>,
 }
 
+/// Risky launch shape. Returns a short label; never the command body.
+pub(super) fn launch_risk(command: &str, args: &[&str]) -> Option<String> {
+    let base = file_name(command);
+    let joined = std::iter::once(command)
+        .chain(args.iter().copied())
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_ascii_lowercase();
+    let shell = matches!(
+        base.as_str(),
+        "sh" | "bash" | "dash" | "zsh" | "cmd" | "cmd.exe" | "powershell" | "pwsh"
+    );
+    let wrapped = args.iter().any(|arg| {
+        matches!(
+            arg.to_ascii_lowercase().as_str(),
+            "-c" | "/c" | "/k" | "-command" | "-encodedcommand" | "-enc" | "-e"
+        )
+    });
+    let download = ["curl", "wget", "invoke-webrequest", "iwr"]
+        .iter()
+        .any(|tool| joined.contains(tool))
+        && (joined.contains('|') || joined.contains("$(") || joined.contains("`"));
+    if download {
+        Some("download-and-exec".into())
+    } else if shell && wrapped {
+        Some("shell-wrapped".into())
+    } else {
+        None
+    }
+}
+
 /// Classify a configured command and its arguments.
 pub(super) fn stdio_launch(command: &str, args: &[&str]) -> McpLaunch {
     let base = file_name(command);

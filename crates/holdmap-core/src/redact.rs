@@ -171,6 +171,149 @@ fn redact_arg(a: &str, depth: usize) -> String {
     if let Some(r) = fragment_secrets(&out) {
         out = r;
     }
+    redact_tokens(&out)
+}
+
+/// Distinctive 2026 credential prefixes. Ordinary paths and flags stay unchanged.
+fn token_prefixes() -> &'static [(&'static str, usize)] {
+    &[
+        ("sk-ant-", 20),
+        ("sk-proj-", 20),
+        ("sk-svcacct-", 20),
+        ("sk_live_", 16),
+        ("sk_test_", 16),
+        ("rk_live_", 16),
+        ("github_pat_", 20),
+        ("xai-", 20),
+        ("AIza", 20),
+        ("hf_", 20),
+        ("gsk_", 20),
+        ("pplx-", 20),
+        ("r8_", 20),
+        ("ghp_", 20),
+        ("gho_", 20),
+        ("ghu_", 20),
+        ("ghs_", 20),
+        ("ghr_", 20),
+        ("npm_", 20),
+        ("pypi-", 20),
+        ("xoxb-", 16),
+        ("xoxp-", 16),
+        ("xapp-", 16),
+        ("lin_api_", 16),
+        ("sbp_", 16),
+        ("AKIA", 16),
+        ("ASIA", 16),
+        ("sk-", 20),
+    ]
+}
+
+fn token_char(c: char) -> bool {
+    c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.')
+}
+
+fn looks_like_token(rest: &str, prefix: &str, min_tail: usize) -> Option<usize> {
+    let tail = rest.strip_prefix(prefix)?;
+    let n = tail.chars().take_while(|c| token_char(*c)).count();
+    if n < min_tail {
+        return None;
+    }
+    // AWS access-key IDs are exactly 16 alphanumeric characters after AKIA/ASIA.
+    if matches!(prefix, "AKIA" | "ASIA") {
+        let id: String = tail.chars().take(16).collect();
+        if id.len() == 16 && id.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return Some(prefix.len() + 16);
+        }
+        return None;
+    }
+    Some(prefix.len() + tail.chars().take(n).map(char::len_utf8).sum::<usize>())
+}
+
+fn looks_like_jwt(rest: &str) -> Option<usize> {
+    if !rest.starts_with("eyJ") {
+        return None;
+    }
+    let mut parts = rest.splitn(3, '.');
+    let header = parts.next()?;
+    let payload = parts.next()?;
+    let signature = parts.next()?;
+    if header.len() < 8 || !payload.starts_with("eyJ") || payload.len() < 8 {
+        return None;
+    }
+    let sig_len = signature.chars().take_while(|c| token_char(*c)).count();
+    if sig_len < 8 {
+        return None;
+    }
+    Some(
+        header.len()
+            + 1
+            + payload.len()
+            + 1
+            + signature
+                .chars()
+                .take(sig_len)
+                .map(char::len_utf8)
+                .sum::<usize>(),
+    )
+}
+
+fn redact_tokens(input: &str) -> String {
+    if input.len() > 64 * 1024 {
+        return MASK.into();
+    }
+    let mut out = String::with_capacity(input.len());
+    let mut rest = input;
+    while !rest.is_empty() {
+        let mut matched = None;
+        if let Some(len) = looks_like_jwt(rest) {
+            matched = Some(len);
+        } else {
+            for (prefix, min_tail) in token_prefixes() {
+                if let Some(len) = looks_like_token(rest, prefix, *min_tail) {
+                    matched = Some(len);
+                    break;
+                }
+            }
+        }
+        if let Some(len) = matched {
+            out.push_str(MASK);
+            rest = &rest[len..];
+            continue;
+        }
+        let ch = rest.chars().next().unwrap();
+        out.push(ch);
+        rest = &rest[ch.len_utf8()..];
+        // Only start a token match at a boundary so `task-sk-...` inside a word is left alone
+        // unless the prefix itself begins the next identifier.
+        if token_char(ch) {
+            while let Some(next) = rest.chars().next() {
+                if !token_char(next) {
+                    break;
+                }
+                // Still scan inside the identifier: credentials are often glued to `=`.
+                let mut inner = None;
+                if let Some(len) = looks_like_jwt(rest) {
+                    inner = Some(len);
+                } else {
+                    for (prefix, min_tail) in token_prefixes() {
+                        if rest.starts_with(prefix) {
+                            if let Some(len) = looks_like_token(rest, prefix, *min_tail) {
+                                inner = Some(len);
+                                break;
+                            }
+                        }
+                    }
+                }
+                if let Some(len) = inner {
+                    out.push_str(MASK);
+                    rest = &rest[len..];
+                    break;
+                }
+                out.push(next);
+                rest = &rest[next.len_utf8()..];
+            }
+        }
+    }
     out
 }
 
@@ -642,7 +785,7 @@ fn line_inner(s: &str, depth: usize, script: bool) -> String {
         cursor = *end;
     }
     out.push_str(&s[cursor..]);
-    crate::util::printable(&out).into_owned()
+    crate::util::printable(&redact_tokens(&out)).into_owned()
 }
 
 /// Serialize an optional shell command for display while keeping the in-memory command raw.
@@ -1216,8 +1359,85 @@ mod tests {
             "vite --host 0.0.0.0 --port 5173",
             "ssh -L 8080:localhost:80 devbox",
             "cargo run -- --key-file ./k.pem",
+            "python -m sklearn.model",
+            "node ./sk-learn/index.js",
         ] {
             assert_eq!(line(c), c, "{c}");
         }
+    }
+
+    #[test]
+    fn security_2026_token_prefixes_are_masked_on_every_display_path() {
+        let cases = [
+            ("sk-ant-fixturefixturefixturefixture", "sk-ant-"),
+            ("sk-proj-fixturefixturefixturefixture", "sk-proj-"),
+            ("sk-svcacct-fixturefixturefixturefixt", "sk-svcacct-"),
+            ("sk-fixturefixturefixturefixture12", "sk-"),
+            ("xai-fixturefixturefixturefixture", "xai-"),
+            ("AIzafixturefixturefixturefixture", "AIza"),
+            ("hf_fixturefixturefixturefixture", "hf_"),
+            ("gsk_fixturefixturefixturefixture", "gsk_"),
+            ("pplx-fixturefixturefixturefixture", "pplx-"),
+            ("r8_fixturefixturefixturefixture", "r8_"),
+            ("ghp_LEAKLEAKLEAKLEAKLEAKLEAK", "ghp_"),
+            ("gho_LEAKLEAKLEAKLEAKLEAKLEAK", "gho_"),
+            ("ghu_LEAKLEAKLEAKLEAKLEAKLEAK", "ghu_"),
+            ("ghs_LEAKLEAKLEAKLEAKLEAKLEAK", "ghs_"),
+            ("ghr_LEAKLEAKLEAKLEAKLEAKLEAK", "ghr_"),
+            ("github_pat_LEAKLEAKLEAKLEAKLEAK", "github_pat_"),
+            ("AKIAIOSFODNN7LEAKED1", "AKIA"),
+            ("ASIAIOSFODNN7LEAKED1", "ASIA"),
+            ("npm_fixturefixturefixturefixture", "npm_"),
+            ("pypi-fixturefixturefixturefixture", "pypi-"),
+            ("xoxb-fixturefixturefixture", "xoxb-"),
+            ("xoxp-fixturefixturefixture", "xoxp-"),
+            ("xapp-fixturefixturefixture", "xapp-"),
+            ("lin_api_fixturefixturefixt", "lin_api_"),
+            ("sbp_fixturefixturefixture", "sbp_"),
+        ];
+        let stripe_live = format!("{}{}", "sk_live_", "fixturefixturefixture");
+        let stripe_restricted = format!("{}{}", "rk_live_", "fixturefixturefixture");
+        let stripe_test = format!("{}{}", "sk_test_", "fixturefixturefixture");
+        let jwt = [
+            "eyJ",
+            "maXh0dXJlSGVhZGVy",
+            ".",
+            "eyJ",
+            "maXh0dXJlUGF5bG9hZA",
+            ".",
+            "fixtureSignature",
+        ]
+        .concat();
+        let mut cases: Vec<(String, &str)> =
+            cases.into_iter().map(|(s, p)| (s.to_string(), p)).collect();
+        cases.push((stripe_live, "sk_live_"));
+        cases.push((stripe_restricted, "rk_live_"));
+        cases.push((stripe_test, "sk_test_"));
+        cases.push((jwt, "eyJ"));
+        for (secret, prefix) in cases {
+            let cli = line(&format!("node server.js --header {secret}"));
+            assert!(!cli.contains(&secret), "cli {prefix}: {cli}");
+            assert!(cli.contains(MASK), "cli {prefix}: {cli}");
+            let args_out = args(&["curl".into(), secret.clone()]).join(" ");
+            assert!(!args_out.contains(&secret), "args {prefix}: {args_out}");
+            let url = arg(&format!("https://user:{secret}@example.test/v1"));
+            assert!(!url.contains(&secret), "url {prefix}: {url}");
+            let header = line(&format!("curl -H \"Authorization: Bearer {secret}\""));
+            assert!(!header.contains(&secret), "header {prefix}: {header}");
+            let flag = line(&format!("tool --token={secret} --api-key={secret}"));
+            assert!(!flag.contains(&secret), "flag {prefix}: {flag}");
+        }
+        assert_eq!(
+            arg("https://user:pass@host/path"),
+            format!("https://user:{MASK}@host/path")
+        );
+        let basic = line("curl -H \"Authorization: Basic dXNlcjpwYXNz\"");
+        assert!(!basic.contains("dXNlcjpwYXNz"), "{basic}");
+        assert!(basic.contains(MASK), "{basic}");
+        assert_eq!(
+            line("npm run dev -- --port 3000"),
+            "npm run dev -- --port 3000"
+        );
+        assert_eq!(line("echo hf_short"), "echo hf_short");
     }
 }

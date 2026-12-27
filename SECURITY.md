@@ -72,7 +72,9 @@ out of scope.
   Immediate, scheduled and MCP batches share the core's exact successful supervisor-command
   reuse rule while retaining every port verification and original history plan.
 - Command and error displays conservatively redact recognized credentials, including URL
-  credentials, encoded query keys, authorization/cookie headers and nested JSON values. Raw
+  credentials, encoded query keys, authorization/cookie headers, nested JSON values and
+  distinctive 2026 token prefixes (`sk-ant-`, `sk-proj-`, `xai-`, `ghp_`, `AKIA`, JWTs and
+  similar). Ordinary paths and flags stay unchanged. Raw
   commands remain available only where execution needs them, including restart history.
   Human terminal output makes untrusted escape/control sequences inert; JSON retains its
   structured metadata.
@@ -140,7 +142,10 @@ out of scope.
   identifiers are pseudonymized. Source labels are sanitized, not guaranteed secret-free.
   Status/snapshot/errors exclude the token, and recording has no process-action authority.
   The recording client rejects batches above 256 records before encoding and caps encoding
-  at 256 KiB, including JSON escaping, before opening a connection.
+  at 256 KiB, including JSON escaping, before opening a connection. The loopback collector
+  accepts only `Host` values for the bound port (`127.0.0.1`, `localhost` or `[::1]`),
+  requires `Content-Type: application/json`, rejects any `Origin`, and compares the bearer
+  token in constant time. Missing or non-loopback `Host` values are refused.
   See [agent flow bounds and privacy](docs/agent-flow.md#privacy-security-and-bounds).
   Holdmap's other network operations are localhost probes, SSH to
   named hosts, and desktop update checks against GitHub Releases. Project commands and SSH
@@ -166,10 +171,13 @@ findings, a cleared environment, a private home and a time limit, inside bubblew
 from reading other files the account can read, and Windows blocks neither file reads nor network
 access. API keys stay in the OS keychain and go only to the analyzer that declares them.
 
-holdmap starts an MCP analyzer's server only for a run the user starts, pins its tool list and
-asks again when it changes. The analyzer catalog is signed with minisign and updates are
+holdmap starts an MCP analyzer's server only for a run the user starts, pins its tool list
+(including descriptions and input schemas) and asks again when it changes. Staging copies
+regular files only: symlinks, junctions and `.git` are left out, and a note records how many
+links were skipped. The analyzer catalog is signed with minisign and updates are
 applied only after the user reviews the diff. Findings keep capped metadata, never the matched
-text. See [Analyzers](site/src/content/docs/analyzers.md).
+text. The built-in Unicode check is opt-in like the other analyzers and reports path, line,
+character class and count only. See [Analyzers](site/src/content/docs/analyzers.md).
 
 ## Linux GLib dependency backports
 
@@ -197,6 +205,12 @@ Windows-only ZIP 4 dependency and allowing the three previous RustSec exceptions
 removed. `deny.toml` also rejects ZIP versions older than 9.0.5 so GitHub's ZIP parser
 advisories are enforced even before they are added to RustSec.
 
+Analyzer secrets use the keyring 4 credential stores. Linux talks to Secret Service
+through store 2 and `zbus` 6.9, because keyring 4.2 still selects the unpatched zbus 5
+client. Desktop notifications keep the published Tauri plugin API through a
+[verified local backport](vendor/README.md) of the same patched `zbus` release.
+[RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724) is not ignored.
+
 ## Verification and limits
 
 [CI](.github/workflows/ci.yml) runs Rust regressions on macOS, Linux and Windows, Linux desktop
@@ -223,6 +237,12 @@ filesystem ACLs, including any custom state directory. Process visibility depend
 permissions, and macOS retains a check-to-signal race; Linux pidfds and Windows process
 handles bind signalling more directly to process identity. Review plans and avoid sharing raw
 history/logs without inspecting them.
+
+Needs you also flags repo-scoped hooks, project MCP auto-approval, API endpoint overrides and
+permission-bypass flags from opt-in inventory (event names and key names only), local AI
+daemons or agent HTTP servers bound beyond loopback, high-risk loopback control ports such as
+MCP Inspector and OpenCode, shell-wrapped MCP launches, and the same MCP name in user and
+project configs. Default scans still send no probes.
 
 Default agent scans report access from the live process table, command line and sockets without
 reading agent settings. Capability inspection is explicit, through

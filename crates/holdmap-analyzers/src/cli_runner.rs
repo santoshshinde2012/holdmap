@@ -104,6 +104,9 @@ impl CliRunner {
                 if st.settings_left_out > 0 {
                     out.notes.push(settings_note(st.settings_left_out));
                 }
+                if st.links_left_out > 0 {
+                    out.notes.push(links_note(st.links_left_out));
+                }
             }
             Err(_) => {
                 out.notes.push("The folder could not be read.".into());
@@ -297,6 +300,8 @@ pub struct Staged {
     pub truncated: bool,
     /// Scanner settings files left out (see [`TOOL_SETTINGS`]).
     pub settings_left_out: usize,
+    /// Symlinks, reparse points and other non-regular entries left out.
+    pub links_left_out: usize,
 }
 
 /// Settings and ignore files that scanners read from the folder they scan. A skill could ship
@@ -305,10 +310,16 @@ pub struct Staged {
 /// (macOS and Windows file systems do).
 pub const TOOL_SETTINGS: &[&str] = &[
     ".bandit",                     // Bandit
+    "bandit.yaml",                 // Bandit
+    "bandit.yml",                  // Bandit
+    ".bandit.yaml",                // Bandit
+    ".bandit.yml",                 // Bandit
     "osv-scanner.toml",            // OSV-Scanner
     ".trivyignore",                // Trivy
     ".trivyignore.yaml",           // Trivy
+    ".trivyignore.yml",            // Trivy
     "trivy.yaml",                  // Trivy
+    "trivy.yml",                   // Trivy
     "trivy-secret.yaml",           // Trivy secret rules
     ".gitleaks.toml",              // Gitleaks
     ".gitleaksignore",             // Gitleaks
@@ -341,10 +352,25 @@ fn is_tool_settings(name: &std::ffi::OsStr) -> bool {
         .is_some_and(|n| TOOL_SETTINGS.iter().any(|t| t.eq_ignore_ascii_case(n)))
 }
 
-/// Copy regular files under `from` into `to`. Symlinks, devices and `.git` are skipped, so a
-/// link inside a skill can't pull in files outside it, and so are [`TOOL_SETTINGS`] files.
+/// Whether `meta` is a symlink, junction or other reparse point. Staging never follows these.
+fn is_link(meta: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        meta.file_attributes() & 0x400 != 0 // FILE_ATTRIBUTE_REPARSE_POINT
+    }
+    #[cfg(not(windows))]
+    {
+        meta.file_type().is_symlink()
+    }
+}
+
+/// Copy regular files under `from` into `to`. Symlinks, reparse points, devices and `.git`
+/// are skipped, so a link inside a skill can't pull in files outside it, and so are
+/// [`TOOL_SETTINGS`] files. Cleanup later walks only this staged tree.
 pub fn stage(from: &Path, to: &Path, limits: StagingLimits) -> io::Result<Staged> {
-    if !fs::symlink_metadata(from)?.is_dir() {
+    let root = fs::symlink_metadata(from)?;
+    if is_link(&root) || !root.is_dir() {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "not a folder"));
     }
     let mut staged = Staged::default();
@@ -354,15 +380,22 @@ pub fn stage(from: &Path, to: &Path, limits: StagingLimits) -> io::Result<Staged
         let mut entries: Vec<_> = fs::read_dir(&src)?.filter_map(Result::ok).collect();
         entries.sort_by_key(std::fs::DirEntry::file_name);
         for entry in entries {
-            let meta = entry.metadata()?; // DirEntry::metadata does not follow symlinks.
+            let path = entry.path();
+            let meta = fs::symlink_metadata(&path)?;
             let name = entry.file_name();
+            if is_link(&meta) {
+                staged.links_left_out += 1;
+                continue;
+            }
             if meta.is_dir() {
                 if name != ".git" {
-                    stack.push((entry.path(), dst.join(&name)));
+                    stack.push((path, dst.join(&name)));
                 }
             } else if meta.is_file() {
-                if is_tool_settings(&name) {
-                    staged.settings_left_out += 1;
+                if name == ".git" || is_tool_settings(&name) {
+                    if is_tool_settings(&name) {
+                        staged.settings_left_out += 1;
+                    }
                     continue;
                 }
                 if staged.files + 1 > limits.max_files
@@ -371,13 +404,24 @@ pub fn stage(from: &Path, to: &Path, limits: StagingLimits) -> io::Result<Staged
                     staged.truncated = true;
                     continue;
                 }
-                fs::copy(entry.path(), dst.join(&name))?;
+                fs::copy(&path, dst.join(&name))?;
                 staged.files += 1;
                 staged.bytes += meta.len();
+            } else {
+                staged.links_left_out += 1;
             }
         }
     }
     Ok(staged)
+}
+
+/// Note when staging left links or special files out.
+pub fn links_note(count: usize) -> String {
+    format!(
+        "Left out {count} symlink{} or special file{} so the copy cannot follow paths outside the skill folder.",
+        if count == 1 { "" } else { "s" },
+        if count == 1 { "" } else { "s" }
+    )
 }
 
 /// Facts about a finished process.
@@ -832,7 +876,9 @@ echo '{"version":"2.1.0","runs":[]}' > "${10}""#,
         let to = root.path().join("staged");
         let s = stage(&skill, &to, StagingLimits::default()).unwrap();
         assert_eq!(s.files, 2);
+        assert_eq!(s.links_left_out, 2);
         assert!(!to.join("link.txt").exists() && !to.join("up").exists());
+        assert!(!to.join("outside.txt").exists());
         let to2 = root.path().join("staged2");
         let s = stage(
             &skill,
@@ -856,6 +902,61 @@ echo '{"version":"2.1.0","runs":[]}' > "${10}""#,
             )
             .unwrap_err();
         assert!(matches!(err, RunError::Unavailable(_)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn staging_refuses_escape_circular_and_broken_symlinks() {
+        let root = tempfile::tempdir().unwrap();
+        let skill = skill(root.path());
+        let secrets = root.path().join("ssh");
+        fs::create_dir_all(&secrets).unwrap();
+        fs::write(secrets.join("id_rsa"), "PRIVATE KEY").unwrap();
+        std::os::unix::fs::symlink(&secrets, skill.join("escape")).unwrap();
+        std::os::unix::fs::symlink(skill.join("loop-b"), skill.join("loop-a")).unwrap();
+        std::os::unix::fs::symlink(skill.join("loop-a"), skill.join("loop-b")).unwrap();
+        std::os::unix::fs::symlink(skill.join("missing"), skill.join("broken")).unwrap();
+        fs::create_dir_all(skill.join(".git")).unwrap();
+        fs::write(skill.join(".git").join("config"), "[core]\n").unwrap();
+        fs::write(skill.join(".trivyignore.yml"), "CVE-1").unwrap();
+        fs::write(skill.join("bandit.yaml"), "skips: [B101]").unwrap();
+        fs::write(skill.join(".bandit.yml"), "skips: [B102]").unwrap();
+        let to = root.path().join("staged-escape");
+        let staged = stage(&skill, &to, StagingLimits::default()).unwrap();
+        assert!(staged.links_left_out >= 4, "{staged:?}");
+        assert!(staged.settings_left_out >= 3, "{staged:?}");
+        assert!(!to.join("escape").exists());
+        assert!(!to.join("loop-a").exists());
+        assert!(!to.join("broken").exists());
+        assert!(!to.join(".git").exists());
+        assert!(!to.join(".trivyignore.yml").exists());
+        assert!(!to.join("bandit.yaml").exists());
+        assert!(!to.join(".bandit.yml").exists());
+        let copied = fs::read_to_string(to.join("SKILL.md")).unwrap_or_default();
+        assert!(!copied.contains("PRIVATE KEY"));
+        assert!(!walk_contains(&to, "PRIVATE KEY"));
+    }
+
+    fn walk_contains(dir: &Path, needle: &str) -> bool {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return false;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = fs::symlink_metadata(&path) else {
+                continue;
+            };
+            if meta.is_dir() {
+                if walk_contains(&path, needle) {
+                    return true;
+                }
+            } else if meta.is_file()
+                && fs::read_to_string(&path).is_ok_and(|text| text.contains(needle))
+            {
+                return true;
+            }
+        }
+        false
     }
 
     #[cfg(unix)]

@@ -169,6 +169,18 @@ struct Request {
     body: Value,
 }
 
+/// Accept only the bound loopback authority. Missing, empty and non-loopback Host values fail.
+fn loopback_host(host: Option<&str>, address: SocketAddr) -> bool {
+    let Some(host) = host.filter(|value| !value.is_empty()) else {
+        return false;
+    };
+    let port = address.port();
+    host == address.to_string()
+        || host == format!("localhost:{port}")
+        || host == format!("127.0.0.1:{port}")
+        || host == format!("[::1]:{port}")
+}
+
 fn timeout(stream: &TcpStream, deadline: Instant) -> Result<(), u16> {
     let remaining = deadline
         .checked_duration_since(Instant::now())
@@ -276,9 +288,7 @@ fn read_request(
             _ => {}
         }
     }
-    if host != Some(address.to_string().as_str())
-        && host != Some(format!("localhost:{}", address.port()).as_str())
-    {
+    if !loopback_host(host, address) {
         return Err(403);
     }
     let authorized = authorization

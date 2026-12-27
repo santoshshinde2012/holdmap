@@ -989,6 +989,7 @@ mod tests {
                 runtime: Default::default(),
                 remote_scheme: None,
                 auth_fields: Vec::new(),
+                launch_risk: None,
             }],
             skills: vec![SkillCapability {
                 id: "skill-review".into(),
@@ -1105,6 +1106,7 @@ mod tests {
                 runtime: Default::default(),
                 remote_scheme: None,
                 auth_fields: Vec::new(),
+                launch_risk: None,
             });
         }
         let lines = capability_lines(&agent, true)

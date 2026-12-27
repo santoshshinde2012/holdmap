@@ -18,3 +18,10 @@ condition = "AND"
 paths = ['''(^|/)crates/holdmap-analyzers/tests/trust\.rs$''']
 regexTarget = "match"
 regexes = ['''^API_KEY=sk-live-abcdefghijklmnop12345 $''']
+
+[[rules.allowlists]]
+description = "notification provenance records a SHA-256 next to api-iife.js, not a credential"
+condition = "AND"
+paths = ['''(^|/)vendor/tauri-plugin-notification-provenance\.json$''']
+regexTarget = "match"
+regexes = ['''^api-iife\.js": "[0-9a-f]{64}"$''']

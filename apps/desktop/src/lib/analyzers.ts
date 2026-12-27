@@ -223,7 +223,7 @@ export function countsText(c: SeverityCounts, max = 2): string {
 }
 
 function analyzerName(id: string): string {
-  return id === "nvidia.skillspector" ? "SkillSpector" : id === "holdmap.osv" ? "OSV lookup" : id;
+  return id === "nvidia.skillspector" ? "SkillSpector" : id === "holdmap.osv" ? "OSV lookup" : id === "holdmap.unicode" ? "Unicode check" : id;
 }
 
 /** Open findings about subjects that belong to `product`, most severe first. */

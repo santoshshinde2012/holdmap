@@ -28,6 +28,7 @@
     exposed: "Exposed", root: "Root", elevated: "Wider access", settings: "Settings", unpinned: "Unpinned MCP",
     "exposed-port": "Exposed ports", leftover: "Leftover servers", "rising-ram": "Rising RAM", "trust-changed": "Changed trust", analyzer: "Findings",
     "worktree-collision": "Worktree ports", "leftover-worktree": "Leftover worktrees", "orphan-child": "Orphaned tools", "supply-chain": "Supply chain", "remote-mcp": "Remote MCP",
+    "repo-posture": "Repo posture", "ai-exposure": "AI exposure", "mcp-launch": "MCP launch",
   };
   function hide(item: AttentionItem, until: "hour" | "restart") {
     snooze(item.id, until === "hour" ? Date.now() : "restart");
