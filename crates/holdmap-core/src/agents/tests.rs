@@ -55,6 +55,8 @@ fn capabilities_are_opt_in_old_agent_json_defaults_to_unknown_and_names_are_sear
         env_names: Vec::new(),
         header_names: Vec::new(),
         runtime: Default::default(),
+        remote_scheme: None,
+        auth_fields: Vec::new(),
     });
     assert!(agent.matches("CAPABILITY-ALIAS"));
     agent.capabilities.skills.push(SkillCapability {
@@ -1213,6 +1215,8 @@ fn configured_servers_are_marked_running_only_from_the_agents_own_processes() {
                 env_names: Vec::new(),
                 header_names: Vec::new(),
                 runtime: Default::default(),
+                remote_scheme: None,
+                auth_fields: Vec::new(),
             };
             AgentCapabilities {
                 inspected: true,

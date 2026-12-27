@@ -35,7 +35,7 @@ describe("HomeView cards", () => {
     const cursor = card(view, "Cursor");
     expect(within(cursor).getByText("Projects")).toBeTruthy();
     expect(within(cursor).getByRole("button", { name: /^MCP filesystem, running, unpinned$/ })).toBeTruthy();
-    expect(within(cursor).getByRole("button", { name: /^Cursor, Standard, 2 need you$/ })).toBeTruthy();
+    expect(within(cursor).getByRole("button", { name: /^Cursor, Standard, \d+ need you$/ })).toBeTruthy();
     expect(view.container.querySelector(".map")).toBeNull();
     expect(view.queryByRole("table", { name: "Agent lanes" })).toBeNull();
   });

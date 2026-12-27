@@ -1128,7 +1128,7 @@ not an executing workflow. Clients exposing tools alone can use the same tools d
 `list_ports`, `explain_port`, `inspect_port`, `find_free_port`, `wait_for_port`, `get_topology`,
 `list_agents`, `get_agent_flow`, `list_analyzers`, `list_insights`, `list_skill_quality`,
 `list_skill_trust`, `list_risks`, `list_needs`, `list_changes`, `list_stacks`, `plan_stack_action`, `stop_agent_ports`, `plan_cluster_stop` and
-`stop_port` (twenty in all).
+`stop_port` (twenty-two in all).
 `inspect_port` shares `explain_port`'s structured inspection. `get_agent_flow` is process
 ancestry and live TCP edges, not recorded tool calls. `stop_agent_ports` uses the shared agent
 matcher and previews by default. Tools preserve collection warnings alongside returned data;

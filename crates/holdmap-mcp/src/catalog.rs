@@ -120,6 +120,18 @@ fn build_catalog() -> Value {
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}
         },
         {
+            "name": "list_worktrees",
+            "title": "Git worktrees, ports and collisions",
+            "description": "Group git worktrees under their main repository from git metadata only (never file bodies). Each checkout lists attributed agents, ports and containers. Reports port collisions across worktrees of the same repo and leftover worktree servers whose agent has exited. Read-only.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
+            "name": "suggest_ports_for_worktree",
+            "title": "Suggest collision-free ports for a worktree",
+            "description": "Recommend TCP ports for a worktree that are free on this machine and not claimed by sibling worktrees of the same repository. Builds on find_free_port. A returned port is a candidate, not a reservation. Read-only.",
+            "annotations": {"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false}
+        },
+        {
             "name": "list_needs",
             "title": "What needs the user's attention",
             "description": "The short \"needs you\" list holdmap shows on Home: agents listening on all interfaces, agents running as root or with wider access than usual, documented settings that skip approvals or the sandbox, unpinned MCP servers, dev servers open to the network and open medium-or-worse findings from approved analyzers. Each item has a rule, severity (high/medium), title, detail, target and, where stopping is the usual fix, a stop to preview with stop_port or stop_agent_ports. Read-only: never stops, runs or changes anything.",

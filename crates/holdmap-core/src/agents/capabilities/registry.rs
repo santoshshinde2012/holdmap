@@ -79,7 +79,11 @@ impl Inventory<'_> {
         let roots: &[(&str, &str)] = match self.product {
             "claude-code" => &[(".claude/plugins", "mcp.json")],
             "copilot-cli" => &[(".copilot/installed-plugins", "mcp-config.json")],
-            "gemini" => &[(".gemini/extensions", "gemini-extension.json")],
+            "gemini" => &[
+                (".gemini/extensions", "gemini-extension.json"),
+                (".gemini/config/plugins", "mcp_config.json"),
+            ],
+            "agy" => &[(".gemini/config/plugins", "mcp_config.json")],
             _ => &[],
         };
         for (relative, file) in roots {

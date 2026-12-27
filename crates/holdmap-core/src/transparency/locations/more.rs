@@ -51,8 +51,87 @@ pub(super) fn specs(product: &str, platform: &str) -> Vec<L> {
         "qwen" => qwen(platform),
         "crush" => crush(platform),
         "zed" => zed(platform),
+        "agy" => agy(),
+        "grok-build" => grok_build(),
         _ => Vec::new(),
     }
+}
+
+fn agy() -> Vec<L> {
+    vec![
+        file(
+            K::McpConfig,
+            S::User,
+            B::Home,
+            ".gemini/config/mcp_config.json",
+            "mcp_config.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers)),
+        file(
+            K::McpConfig,
+            S::User,
+            B::Home,
+            ".gemini/settings.json",
+            "settings.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers))
+        .note("Legacy Gemini CLI MCP profile; still read when present."),
+        file(
+            K::McpConfig,
+            S::Project,
+            B::Project,
+            ".agents/mcp_config.json",
+            "mcp_config.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers)),
+        L::new(
+            K::Extensions,
+            S::User,
+            B::Home,
+            ".gemini/config/plugins",
+            Form::Folder,
+            "Plugins",
+        )
+        .note("Each plugin folder can add mcp_config.json."),
+    ]
+}
+
+fn grok_build() -> Vec<L> {
+    vec![
+        file(
+            K::McpConfig,
+            S::User,
+            B::Home,
+            ".grok/config.toml",
+            "config.toml",
+        )
+        .read(R::Mcp(ConfigFormat::Toml)),
+        file(
+            K::McpConfig,
+            S::Project,
+            B::Project,
+            ".grok/config.toml",
+            "config.toml",
+        )
+        .read(R::Mcp(ConfigFormat::Toml)),
+        file(
+            K::McpConfig,
+            S::User,
+            B::Home,
+            ".cursor/mcp.json",
+            "mcp.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers))
+        .note("Grok Build also reads Cursor MCP config for compatibility."),
+        file(
+            K::McpConfig,
+            S::Project,
+            B::Project,
+            ".cursor/mcp.json",
+            "mcp.json",
+        )
+        .read(R::Mcp(ConfigFormat::JsonMcpServers)),
+    ]
 }
 
 fn memory(scope: S, base: B, relative: &'static str, label: &'static str) -> L {

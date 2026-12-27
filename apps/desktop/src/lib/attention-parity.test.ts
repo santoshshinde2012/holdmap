@@ -44,6 +44,6 @@ describe("needs-you parity with Rust", () => {
     const { entries, report, insights, expected } = JSON.parse(readFileSync(FIXTURE, "utf8"));
     const items = attention(entries, report, insights);
     expect(items).toEqual(expected);
-    expect(new Set(items.map((i) => i.rule))).toEqual(new Set(["exposed", "root", "elevated", "settings", "unpinned", "exposed-port", "leftover", "analyzer"]));
+    expect(new Set(items.map((i) => i.rule))).toEqual(new Set(["exposed", "root", "elevated", "settings", "unpinned", "exposed-port", "leftover", "analyzer", "worktree-collision", "leftover-worktree", "orphan-child", "supply-chain", "remote-mcp"]));
   });
 });

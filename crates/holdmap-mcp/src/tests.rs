@@ -29,6 +29,25 @@ fn call(msg: Value) -> Value {
 }
 
 #[test]
+fn discover_and_stateless_2026_requests_work_without_initialize() {
+    let discovered = call(json!({"jsonrpc":"2.0","id":1,"method":"server/discover","params":{}}));
+    assert!(discovered["result"]["supportedVersions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|v| v == "2026-07-28"));
+    let listed = call(json!({
+        "jsonrpc":"2.0","id":2,"method":"tools/list",
+        "params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}
+    }));
+    assert!(listed["result"]["tools"].as_array().unwrap().len() >= 22);
+    assert_eq!(
+        listed["result"]["_meta"]["io.modelcontextprotocol/serverInfo"]["name"],
+        "holdmap"
+    );
+}
+
+#[test]
 fn initialize_negotiates_version() {
     let r = call(
         json!({"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}),
@@ -50,7 +69,7 @@ fn notifications_get_no_response() {
 fn lists_tools_with_annotations() {
     let r = call(json!({"jsonrpc":"2.0","id":3,"method":"tools/list"}));
     let tools = r["result"]["tools"].as_array().unwrap();
-    assert_eq!(tools.len(), 20);
+    assert_eq!(tools.len(), 22);
     let stop = tools.iter().find(|t| t["name"] == "stop_port").unwrap();
     assert_eq!(stop["annotations"]["destructiveHint"], true);
     assert_eq!(stop["annotations"]["idempotentHint"], false);
@@ -108,7 +127,7 @@ fn catalog_source_has_one_description_and_four_hints_per_tool() {
         .split("\n        {\n            \"name\": ")
         .skip(1)
         .collect();
-    assert_eq!(entries.len(), 20);
+    assert_eq!(entries.len(), 22);
     for entry in entries {
         assert_eq!(entry.matches("\"description\"").count(), 1, "{entry}");
         assert!(
@@ -629,6 +648,12 @@ fn discovery_schemas_are_closed_and_describe_real_result_fields() {
                     .is_some_and(|keys| keys.contains(&json!("action")))
                 {
                     arguments["action"] = json!("start");
+                }
+                if tool["inputSchema"]["required"]
+                    .as_array()
+                    .is_some_and(|keys| keys.contains(&json!("worktree")))
+                {
+                    arguments["worktree"] = json!("main");
                 }
                 validation::validate(&arguments, &tool["inputSchema"])
                     .expect("published defaults are valid");

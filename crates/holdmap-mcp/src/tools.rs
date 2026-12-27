@@ -423,6 +423,75 @@ pub(super) fn call(
             ))
         }
         "plan_stack_action" => plan_stack_action(args, confirmations),
+        "list_worktrees" => {
+            let e = engine()?;
+            let report = e.agents();
+            let worktrees = if report.worktrees.is_empty() {
+                holdmap_core::worktree::report(&e.snapshot().entries, &report, e.table())
+            } else {
+                report.worktrees.clone()
+            };
+            let text = if worktrees.repos.is_empty() {
+                "No git worktrees were observed.".into()
+            } else {
+                format!(
+                    "{} repositor{} with worktrees. {} collision{}, {} leftover.",
+                    worktrees.repos.len(),
+                    if worktrees.repos.len() == 1 {
+                        "y"
+                    } else {
+                        "ies"
+                    },
+                    worktrees.collisions.len(),
+                    if worktrees.collisions.len() == 1 {
+                        ""
+                    } else {
+                        "s"
+                    },
+                    worktrees.leftover.len()
+                )
+            };
+            Ok((text, serde_json::to_value(&worktrees).unwrap_or_default()))
+        }
+        "suggest_ports_for_worktree" => {
+            let worktree = args["worktree"]
+                .as_str()
+                .filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| ToolError::Failed("`worktree` is required".into()))?;
+            let near = args["near"].as_u64().unwrap_or(3000) as u16;
+            let count = args["count"].as_u64().unwrap_or(3) as usize;
+            let e = engine()?;
+            let report = e.agents();
+            let taken: std::collections::HashSet<u16> = e
+                .snapshot()
+                .entries
+                .iter()
+                .map(|entry| entry.port)
+                .collect();
+            let ports = holdmap_core::worktree::suggest_ports(
+                &report.worktrees,
+                worktree,
+                near.max(1),
+                &taken,
+                count,
+            );
+            if ports.is_empty() {
+                return Err(ToolError::Failed(
+                    "no collision-free port found for that worktree".into(),
+                ));
+            }
+            Ok((
+                format!(
+                    "Candidate ports for {worktree}: {}.",
+                    ports
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+                json!({"worktree": worktree, "ports": ports, "near": near}),
+            ))
+        }
         "list_needs" => {
             let e = engine()?;
             let report = e.agents_with_capabilities();

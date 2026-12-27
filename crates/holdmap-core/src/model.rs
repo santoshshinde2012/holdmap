@@ -335,6 +335,9 @@ pub struct PortEntry {
     /// Helper processes included in [`Self::app_memory_bytes`] (excludes the owner).
     #[serde(default)]
     pub helper_count: u32,
+    /// Git worktree this listener belongs to, from git metadata only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<crate::worktree::WorktreeRef>,
 }
 
 impl PortEntry {

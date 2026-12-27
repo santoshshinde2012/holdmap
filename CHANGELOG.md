@@ -6,6 +6,28 @@ All notable changes to holdmap are documented here. The project follows
 
 ## [Unreleased]
 
+### Added
+
+- Git worktrees are grouped under their main repository from git metadata only. Ports, agents
+  and containers show the main repo and worktree name. Needs you reports a port claimed by two
+  worktrees of the same repo, and leftover servers whose worktree agent has exited. The same
+  list is on Home, Ports, the tray, `holdmap worktrees`, `holdmap needs`, the terminal UI and
+  MCP `list_worktrees`. `suggest_ports_for_worktree` recommends collision-free ports.
+- Needs you also lists orphaned MCP servers, subagents and background sessions whose parent
+  agent has exited, with RAM and CPU. Shared long-running MCP daemons are left alone. Cleanup
+  still goes through the reviewed stop plan.
+- Agent detection covers Antigravity CLI (`agy`), Grok Build and OpenCode local HTTP servers.
+  Inventory reads `~/.gemini/config/mcp_config.json`, plugin MCP files, Grok Build
+  `config.toml`, and project `.copilot/mcp-config.json`. Claude setup snippets include
+  `OTEL_LOG_TOOL_NAMES` so telemetry can record tool names without inputs.
+- Security and Needs you flag unpinned `npx`/`uvx` launches and `:latest` image tags, and show
+  who launches each package. Remote MCP servers show HTTPS vs HTTP, localhost vs remote,
+  Streamable HTTP vs legacy SSE, auth presence (names only) and duplicate endpoints. No
+  request is made to the endpoint.
+- Each agent shows its isolation boundary: host, seatbelt, container, microvm, or unknown.
+- The MCP server supports protocol `2026-07-28` (`server/discover` and per-request `_meta`)
+  alongside earlier versions. `server.json` describes the server for the MCP Registry.
+
 ### Changed
 
 - CI skips jobs whose inputs did not change, Dependabot no longer opens weekly dependency pull
@@ -15,6 +37,7 @@ All notable changes to holdmap are documented here. The project follows
 
 - Home Needs you actions keep their visible labels in the accessible name, the empty Agents
   limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
+- Release-security tests no longer require the removed `codeql.yml` and `security.yml` workflows.
 - An OSV run with nothing pinned names each unpinned MCP server behind **Why?** on the run dock
   and the analyzer card. The notes list server and package names only.
 

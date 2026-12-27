@@ -75,6 +75,7 @@ export interface PortEntry {
   app_memory_bytes?: number;
   /** Helpers included in app_memory_bytes (excludes the owner). */
   helper_count?: number;
+  worktree?: { repo: string; repo_root: string; name: string; path: string; branch?: string | null; kind: "main" | "linked" } | null;
 }
 
 export interface TunnelInfo {
@@ -334,6 +335,7 @@ export interface AgentMcpServer {
   id: string; name: string; scope: CapabilityScope; source_path: string; project_path: string | null;
   transport: "stdio" | "http" | "sse" | "unknown"; enabled: boolean | null; evidence: Evidence;
   launch?: McpLaunch | null; remote_host?: string | null; env_names?: string[]; header_names?: string[]; runtime?: McpRuntime;
+  remote_scheme?: "https" | "http" | "unknown" | null; auth_fields?: string[];
 }
 export type InstructionKind = "rule" | "command" | "prompt" | "subagent" | "memory";
 export interface InstructionFile { id: string; kind: InstructionKind; name: string; description: string | null; scope: CapabilityScope; source_path: string; evidence: Evidence }
@@ -465,6 +467,9 @@ export interface Agent {
   links: AgentLink[];
   more_links: number;
   access: AgentAccess;
+  worktree?: { repo: string; repo_root: string; name: string; path: string; branch?: string | null; kind: "main" | "linked" } | null;
+  isolation?: { boundary: "host" | "seatbelt" | "container" | "microvm" | "unknown"; evidence: Evidence; summary: string; published_ports?: number[] };
+  local_http_port?: number | null;
 }
 
 /** An agent that isn't running, known only from its default configuration locations. */
@@ -475,4 +480,7 @@ export interface AgentsReport {
   configured?: ConfiguredAgent[];
   /** One breakdown per running agent. Absent on reports saved before collectors ran. */
   memory?: AgentMemoryReport[];
+  worktrees?: { repos: { repo: string; repo_root: string; worktrees: { repo: string; name: string; path: string; branch?: string | null; kind: string; agents: string[]; ports: number[]; leftover: boolean }[] }[]; collisions: { repo: string; port: number; worktrees: string[]; entry_ids: string[] }[]; leftover: { repo: string; worktree: string; ports: number[]; entry_ids: string[] }[] };
+  orphans?: { id: string; session: string; memory_bytes: number; cpu_percent: number; shared: boolean; children: { pid: number; name: string; kind: string }[]; entry_id?: string | null }[];
+  inventory?: { remote: { name: string; agent: string; host: string; scheme: string; locality: string; transport: string; legacy_sse: boolean; auth: string; duplicate: boolean }[]; launches: { package: string; runner: string; pinned: boolean | null; exposure: string | null; launchers: string[] }[] };
 }

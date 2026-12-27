@@ -18,6 +18,7 @@ versions = {
     "apps/desktop/package-lock.json packages['']": pkg_lock["packages"][""]["version"],
     "apps/desktop/src-tauri/tauri.conf.json": json.load(open("apps/desktop/src-tauri/tauri.conf.json"))["version"],
     "version.txt": open("version.txt").read().strip(),
+    "server.json": json.load(open("server.json"))["version"],
 }
 readme = open("README.md").read()
 start, end = "<!-- x-release-please-start-version -->", "<!-- x-release-please-end -->"

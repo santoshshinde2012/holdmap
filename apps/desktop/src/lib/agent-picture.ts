@@ -80,7 +80,7 @@ export function footprintGraph(r: AgentsReport, opts: GraphOptions = {}): FootGr
   const base = { entryId: null, path: null, evidence: "observed" as Evidence, tone: null as Tone, agent: null };
 
   for (const a of r.agents) {
-    node({ ...base, id: a.id, kind: "agent", label: a.name, sub: `${KIND_LABEL[a.kind]} · pid ${a.pid} · ${humanBytes(a.memory_bytes)}`, agent: a }, a.id);
+    node({ ...base, id: a.id, kind: "agent", label: a.name, sub: `${KIND_LABEL[a.kind]} · pid ${a.pid} · ${humanBytes(a.memory_bytes)}${a.isolation?.boundary && a.isolation.boundary !== "unknown" ? ` · ${a.isolation.boundary}` : ""}`, agent: a }, a.id);
   }
   // Ports first, so a dev server that another agent uses stays a "port" node.
   for (const a of r.agents) {
@@ -181,7 +181,7 @@ export function contextGraph(r: AgentsReport, opts: GraphOptions = {}): FootGrap
       id: a.id,
       kind: "agent",
       label: a.name,
-      sub: `${KIND_LABEL[a.kind]} · ${c.folders} ${c.folders === 1 ? "folder" : "folders"} · ${c.ports} ${c.ports === 1 ? "port" : "ports"}`,
+      sub: `${KIND_LABEL[a.kind]} · ${c.folders} ${c.folders === 1 ? "folder" : "folders"} · ${c.ports} ${c.ports === 1 ? "port" : "ports"}${a.isolation?.boundary && a.isolation.boundary !== "unknown" ? ` · ${a.isolation.boundary}` : ""}`,
       agent: a,
     }, a.id);
     if (a.parent && ids.has(a.parent)) edge({ from: a.parent, to: a.id, kind: "parent", label: "started", inferred: false, connections: 0 });
@@ -248,7 +248,7 @@ export function projectGraph(r: AgentsReport, path: string, opts: GraphOptions =
   };
   const folderId = `folder:${path}`;
   for (const { agent: a, folder: f } of used) {
-    node({ ...base, id: a.id, kind: "agent", label: a.name, sub: `${KIND_LABEL[a.kind]} · pid ${a.pid} · ${humanBytes(a.memory_bytes)}`, agent: a }, a.id);
+    node({ ...base, id: a.id, kind: "agent", label: a.name, sub: `${KIND_LABEL[a.kind]} · pid ${a.pid} · ${humanBytes(a.memory_bytes)}${a.isolation?.boundary && a.isolation.boundary !== "unknown" ? ` · ${a.isolation.boundary}` : ""}`, agent: a }, a.id);
     node({
       ...base,
       id: folderId,

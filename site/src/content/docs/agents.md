@@ -28,9 +28,12 @@ Default scans do not inspect chats, agent settings or credential stores. Recogni
 in observed process arguments are redacted for display; redaction is heuristic. Optional recording
 accepts a separate, strictly limited metadata projection from integrations you configure.
 
-Recognized products include Claude Code, Codex, Cursor, Copilot, Gemini CLI, Windsurf, Kiro,
-Zed, Aider, Cline, Goose, opencode, Amp, Qwen Code, Crush, and developer tools such as Docker
-Desktop, OrbStack and Podman Desktop, which are counted apart from AI agents.
+Recognized products include Claude Code, Codex, Cursor, Grok Build, Copilot, Gemini CLI,
+Antigravity CLI, Windsurf, Kiro, Zed, Aider, Cline, Goose, opencode, Amp, Qwen Code, Crush,
+and developer tools such as Docker Desktop, OrbStack and Podman Desktop, which are counted
+apart from AI agents. Each agent shows its isolation boundary (`host`, `seatbelt`,
+`container`, `microvm`, or `unknown`) and the git worktree it is working in when metadata
+confirms one.
 
 The live demo uses the same interface with sample data.
 

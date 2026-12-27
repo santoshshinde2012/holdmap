@@ -33,8 +33,11 @@ pub mod exec;
 pub mod hint;
 pub mod history;
 pub mod http;
+pub mod inventory;
+pub mod isolation;
 pub mod memory;
 pub mod model;
+pub mod orphan;
 pub mod power;
 pub mod probe;
 pub mod process;
@@ -52,6 +55,7 @@ pub mod transparency;
 pub mod tunnel;
 pub mod util;
 pub mod windiag;
+pub mod worktree;
 
 pub use engine::{
     port_busy, tilde, ActionPlan, BlockKind, Blocked, Engine, Explanation, Owner, PortStatus,

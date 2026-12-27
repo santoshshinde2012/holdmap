@@ -51,6 +51,7 @@
       </div>
     {/if}
     <FindingsToolbar bind:filter bind:groupBy {agents} shown={shown.length} />
+    <p class="watch">Supply chain: unpinned npx/uvx and :latest tags are listed in Needs you with who launches each package. Remote MCP posture uses config names only.</p>
     {#if groups.length}
       {#if view === "table"}
         <div class="tables">
@@ -84,4 +85,5 @@
   .changes summary { cursor: pointer; color: var(--text); }
   .changes ul { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
   .err { margin: 0; color: var(--danger); font-size: var(--fs-caption); }
+  .watch { margin: 0; color: var(--text-2); font-size: var(--fs-caption); line-height: var(--lh-caption); }
 </style>

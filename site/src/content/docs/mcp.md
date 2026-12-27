@@ -37,14 +37,14 @@ After connecting, the server advertises its tools, a guide resource and three wo
 Prompt and resource menus depend on the client; clients exposing tools alone can use the same
 workflows below. Holdmap observes the machine where the server runs.
 
-The server negotiates MCP `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Older
+The server negotiates MCP `2026-07-28`, `2025-11-25`, `2025-06-18`, `2025-03-26` and `2024-11-05`. Older
 negotiated versions keep their compatible discovery and result shapes; newer clients receive
 structured tool results alongside readable text. Always follow the schemas your installed
 server advertises.
 
 ## Tools
 
-The server has twenty tools:
+The server has twenty-two tools:
 
 | Tool | What it does |
 |---|---|
@@ -61,7 +61,9 @@ The server has twenty tools:
 | `list_skill_quality` | Whether each discovered skill would load, and whether it is good or best. The text names each metric that still needs a change, including a skill on an agent that is not running. Instruction text is counted and then dropped. Never executes a skill. |
 | `list_skill_trust` | Each skill's trust from the last scan the user ran: changed since trusted, new or trusted, with fingerprint, first seen and a names-and-sizes-only change summary. Never reads folders. |
 | `list_risks` | Banded risk per agent and per skill folder (named by its skills, never a path) from stored findings and skill trust, with the counts and findings behind each band. Never runs analyzers. |
-| `list_needs` | The "needs you" list from Home: exposed agents, root or wider access, risky settings, unpinned MCP servers, open dev servers and analyzer findings, with a stop to preview where that's the usual fix. Read-only. |
+| `list_worktrees` | Git worktrees grouped under their main repository, with agents, ports, collisions and leftover servers. Git metadata only. |
+| `suggest_ports_for_worktree` | Collision-free TCP ports for a worktree, preferring ports sibling worktrees are not using. A candidate, not a reservation. |
+| `list_needs` | The "needs you" list from Home: exposed agents, root or wider access, risky settings, unpinned MCP servers, open dev servers, leftover worktrees, orphaned agent children, supply-chain exposure, remote MCP posture and analyzer findings, with a stop to preview where that's the usual fix. Read-only. |
 | `list_changes` | The kept local timeline of names, ports and times. |
 | `list_stacks` | Project stacks from `.holdmap.toml`, with trust from the same file check the CLI uses. |
 | `plan_stack_action` | Preview a stack start, stop or restart. Execution needs a matching one-use `confirmation_id`. Untrusted files are refused. |

@@ -53,6 +53,12 @@ pub(crate) fn input_schema(name: &str) -> Value {
             "by": {"type": "string", "enum": ["agent", "folder", "all"], "default": "all"},
             "min_band": {"type": "string", "enum": ["low", "elevated", "high", "critical"], "default": "low"}
         }}),
+        "list_worktrees" => json!({"type": "object", "properties": {}}),
+        "suggest_ports_for_worktree" => json!({"type": "object", "properties": {
+            "worktree": {"type": "string", "minLength": 1, "description": "Worktree name or path from list_worktrees"},
+            "near": {"type": "integer", "minimum": 1, "maximum": 65535},
+            "count": {"type": "integer", "minimum": 1, "maximum": 16, "default": 3}
+        }, "required": ["worktree"]}),
         "list_needs" => json!({"type": "object", "properties": {}}),
         "list_changes" => json!({"type": "object", "properties": {
             "limit": {"type": "integer", "minimum": 1, "maximum": 200, "default": 20}
@@ -479,6 +485,14 @@ pub(crate) fn output_schema(name: &str) -> Value {
             &["skills", "changed", "untrusted"],
         ),
         "list_risks" => object(json!({"risks": {"type": "array"}}), &["risks"]),
+        "list_worktrees" => object(
+            json!({"repos": {"type": "array"}, "collisions": {"type": "array"}, "leftover": {"type": "array"}}),
+            &["repos", "collisions", "leftover"],
+        ),
+        "suggest_ports_for_worktree" => object(
+            json!({"worktree": {"type": "string"}, "ports": {"type": "array"}, "near": {"type": ["integer", "null"]}}),
+            &["worktree", "ports"],
+        ),
         "list_needs" => object(json!({"items": {"type": "array"}}), &["items"]),
         "list_changes" => object(json!({"events": {"type": "array"}}), &["events"]),
         "list_stacks" => object(json!({"stacks": {"type": "array"}}), &["stacks"]),

@@ -24,6 +24,8 @@
         <span class="mono path">{tildify(s.source_path)}</span>
         {#if s.env_names?.length}<span>env {s.env_names.join(", ")}</span>{/if}
         {#if s.header_names?.length}<span>headers {s.header_names.join(", ")}</span>{/if}
+        {#if s.remote_host}<span>{s.remote_scheme ?? "unknown"} · {s.remote_host} · auth {s.header_names?.some((h) => h.toLowerCase() === "authorization") || s.auth_fields?.length ? "configured" : s.remote_host ? "none" : "unknown"}</span>{/if}
+        {#if s.launch?.package?.endsWith(":latest")}<span class="pin warn">:latest</span>{/if}
       </div>
     </li>
   {/each}

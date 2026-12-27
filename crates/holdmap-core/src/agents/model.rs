@@ -26,6 +26,21 @@ pub struct AgentsReport {
     /// Empty for reports built before a collector ran (older saved JSON).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub memory: Vec<crate::transparency::AgentMemoryReport>,
+    /// Git worktrees grouped under their main repository.
+    #[serde(
+        default,
+        skip_serializing_if = "crate::worktree::WorktreeReport::is_empty"
+    )]
+    pub worktrees: crate::worktree::WorktreeReport,
+    /// MCP servers, subagents and sessions whose parent agent has exited.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub orphans: Vec<crate::orphan::OrphanGroup>,
+    /// Remote MCP posture and supply-chain launch facts (config metadata only).
+    #[serde(
+        default,
+        skip_serializing_if = "crate::inventory::InventoryWatch::is_empty"
+    )]
+    pub inventory: crate::inventory::InventoryWatch,
 }
 
 impl AgentsReport {
@@ -130,6 +145,15 @@ pub struct Agent {
     pub more_links: usize,
     /// Who it runs as and what the OS says about its reach.
     pub access: AgentAccess,
+    /// Git worktree this agent is working in, from git metadata only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<crate::worktree::WorktreeRef>,
+    /// Observed isolation boundary (`host`, `seatbelt`, `container`, `microvm`, `unknown`).
+    #[serde(default)]
+    pub isolation: crate::isolation::Isolation,
+    /// OpenCode (or similar) local HTTP port, when the process tree and listeners confirm it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_http_port: Option<u16>,
 }
 
 /// What a process is to its agent.

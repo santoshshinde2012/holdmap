@@ -25,6 +25,8 @@ Configuration can contain credential bytes; command, URL, environment/header val
 | See service dependencies before a stop | `get_topology` with optional `all` and `format` |
 | Inspect running agents, developer tools and child tools | `list_agents` with optional `agent` |
 | See observed agent process ancestry and live TCP sockets | `get_agent_flow` with optional `agent` |
+| Group git worktrees, collisions and leftover servers | `list_worktrees` |
+| Recommend collision-free ports for a worktree | `suggest_ports_for_worktree` with `worktree` |
 | Explicitly inspect supported MCP definitions and skill locations | `list_agents` with `include_capabilities: true` and optional `agent` |
 | Preview an agent's unprotected services before an authorized stop | `stop_agent_ports` with a specific `agent` (defaults to `dry_run: true`) |
 | Review a cluster stop order | `plan_cluster_stop` with `cluster` |

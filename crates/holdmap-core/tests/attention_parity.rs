@@ -65,7 +65,7 @@ fn extra_items_sort_with_the_rest() {
     let mut extra = c.expected[0].clone();
     extra.id = "analyzer:x".into();
     extra.rule = RuleId::Analyzer;
-    extra.title = "AAA first".into();
+    extra.title = "!!! first".into();
     let items = attention(Some(&c.entries), Some(&c.report), vec![extra]);
     assert_eq!(items[0].id, "analyzer:x");
     assert_eq!(items.len(), c.expected.len() + 1);

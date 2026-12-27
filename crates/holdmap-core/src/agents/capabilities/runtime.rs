@@ -160,6 +160,8 @@ mod tests {
             env_names: vec![],
             header_names: vec![],
             runtime: McpRuntime::default(),
+            remote_scheme: None,
+            auth_fields: vec![],
         }
     }
 

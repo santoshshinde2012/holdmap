@@ -1474,6 +1474,7 @@ mod lifecycle_tests {
             tunnel: None,
             app_memory_bytes: 0,
             helper_count: 0,
+            worktree: None,
         }
     }
 
