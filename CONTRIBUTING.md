@@ -141,18 +141,18 @@ search, navigation and port details using deterministic demo data. The CLI integ
 launch the actual MCP server, negotiate every supported protocol version and verify discovery,
 read tools and malformed stop rejection against isolated local listeners.
 
-CI runs Rust tests on Linux, macOS and Windows. Native desktop builds run on Linux when Rust or
+CI runs Rust tests on Linux and Windows. Native desktop builds run on Linux when Rust or
 desktop files change, and on macOS and Windows for pushes to `main`, manual runs, and pull
-requests labeled `ci-full` (adding that label re-runs CI). Jobs skip when their inputs did not
-change; docs-only pull requests still run the Rust tests, because those tests check the CLI
-reference and Markdown links. Release tags build the desktop installers in the release workflow.
-Chromium browser tests run on Linux and gate native builds. Dependency checks include both npm
-lockfiles and the full Cargo workspace, and fail on known advisories at every severity. Gitleaks
-checks the full fetched Git history and current source with redacted findings. CodeQL checks
-Rust, JavaScript/TypeScript, Python, GitHub Actions and the production native capture adapter on
-`main` and on manual runs. A manual dependency workflow can recheck advisories without a source
-change. Repository administrators may still enable Dependabot alerts in GitHub's security
-settings; this repository does not open automated dependency pull requests.
+requests labeled `ci-full` (adding that label re-runs CI). The macOS desktop job also runs the
+library tests, so a full run needs one macOS runner. Linux `cargo test` checks that every tray
+`AgentRow` initializer sets every field, including the macOS-only menu-bar preview. Jobs skip
+when their inputs did not change; docs-only pull requests still run the Rust tests, because
+those tests check the CLI reference and Markdown links. Release tags build the desktop
+installers in the release workflow. Chromium browser tests run on Linux and gate native builds.
+Dependency checks include both npm lockfiles and the full Cargo workspace, and fail on known
+advisories at every severity. Gitleaks checks the full fetched Git history and current source
+with redacted findings. Repository administrators may still enable Dependabot alerts in GitHub's
+security settings; this repository does not open automated dependency pull requests.
 
 When the macOS desktop job runs, it also exercises the unchanged updater adapter with a genuine
 Tauri runtime.

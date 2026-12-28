@@ -6,6 +6,11 @@ All notable changes to holdmap are documented here. The project follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-29 (unpublished)
+
+`v0.14.0` was tagged and `0.15.0` is the source version on `main`. Neither has a published
+GitHub Release. The latest published installers remain `v0.13.1`.
+
 ### Added
 
 - Loopback activity recording now documents and tests Host, Origin and Content-Type refusals,
@@ -36,32 +41,6 @@ All notable changes to holdmap are documented here. The project follows
 - Each agent shows its isolation boundary: host, seatbelt, container, microvm, or unknown.
 - The MCP server supports protocol `2026-07-28` (`server/discover` and per-request `_meta`)
   alongside earlier versions. `server.json` describes the server for the MCP Registry.
-
-### Security
-
-- Analyzer secrets now use the keyring 4 credential stores. Linux Secret Service uses
-  store 2 and `zbus` 6.9. Desktop notifications keep the published plugin API through a
-  local backport that replaces the unpatched `zbus` 5 client. `deny.toml` still has no
-  advisory exceptions.
-
-### Changed
-
-- CI skips jobs whose inputs did not change, Dependabot no longer opens weekly dependency pull
-  requests, and releases are prepared by tagging `vX.Y.Z` after a manual version bump.
-
-### Fixed
-
-- macOS desktop tests compile the menu-bar preview again after `AgentRow` gained `cpu_unknown`.
-- Home Needs you actions keep their visible labels in the accessible name, the empty Agents
-  limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
-- Release-security tests no longer require the removed `codeql.yml` and `security.yml` workflows.
-- An OSV run with nothing pinned names each unpinned MCP server behind **Why?** on the run dock
-  and the analyzer card. The notes list server and package names only.
-
-## [0.15.0] - 2026-11-29
-
-### Added
-
 - A skill's Purpose tab, the skill list, Security → Skills, `holdmap analyzers quality` and MCP `list_skill_quality` say whether the file would load, and whether it is good or best. A skill on an agent that is not running is included. The metrics are grouped as what must load, what lets an agent choose the skill, and what makes the writing best, and each one that still needs a change says what to edit. Repository skills are listed apart from account skills. The skill drawer also shows folder trust and analyzer findings next to that score. A wrong-shaped `license`, `compatibility`, `metadata` or `allowed-tools` field will not load. A description holdmap hides can still load. The instruction text is counted and then dropped. Quality does not change skill trust or the risk score.
 - Needs you also lists leftover or long-running dev servers, rising agent RAM, and skills or MCP configs that changed since they were last trusted. The same list is on Home, the tray, `holdmap needs`, MCP `list_needs` and the terminal UI.
 - Home shows a short What changed timeline. Clicking a desktop notification focuses the window and opens the related port.
@@ -79,8 +58,28 @@ All notable changes to holdmap are documented here. The project follows
 - Agent rail cards show the RAM trend. MCP & skills shows trust beside quality, a coverage note, and a Needs changes list. Flow setup can be copied before recording starts.
 - Security findings support J/K/R triage. The tray can review a stop for one dev server and lists recent changes. ⌘K lists Needs you, stacks and changes. A notification opens its port only if focus follows soon after.
 - The TUI Needs tab opens an item with Enter and reviews a stop with x. `holdmap changes` and MCP `list_changes`, `list_stacks` and `plan_stack_action` share the same local answers.
+- An OSV run with nothing pinned names each unpinned MCP server behind **Why?** on the run dock
+  and the analyzer card. The notes list server and package names only.
+- Home Needs you actions keep their visible labels in the accessible name, the empty Agents
+  limits list is keyboard-reachable, and the tray panel tab order still reaches every agent row.
+- macOS desktop tests compile the menu-bar preview again after `AgentRow` gained `cpu_unknown`.
+- Release-security tests no longer require the removed `codeql.yml` and `security.yml` workflows.
 
-## [0.14.0] - 2026-11-21
+### Security
+
+- Analyzer secrets now use the keyring 4 credential stores. Linux Secret Service uses
+  store 2 and `zbus` 6.9. Desktop notifications keep the published plugin API through a
+  local backport that replaces the unpatched `zbus` 5 client. `deny.toml` still has no
+  advisory exceptions.
+
+### Changed
+
+- CI skips jobs whose inputs did not change, Dependabot no longer opens weekly dependency pull
+  requests, and releases are prepared by tagging `vX.Y.Z` after a manual version bump. macOS
+  library tests share the desktop job so a `main` or `ci-full` run needs one macOS runner.
+  Linux checks that every tray `AgentRow` initializer sets every field.
+
+## [0.14.0] - 2026-11-21 (unpublished)
 
 ### Added
 

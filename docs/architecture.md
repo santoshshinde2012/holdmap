@@ -1641,9 +1641,10 @@ The CLI integration suite starts the built `holdmap mcp` binary as an actual std
 It checks discovery, rendered prompts, typed read results, version compatibility and rejected
 stop controls with isolated state and local listeners. Desktop browser tests exercise the
 production UI using deterministic demo data; native cache and core ownership/protection
-regressions use fixtures. CI runs the Rust tests on Linux, macOS and Windows. Native desktop
+regressions use fixtures. CI runs the Rust tests on Linux and Windows. Native desktop
 builds run on Linux when Rust or desktop files change, and on macOS and Windows for `main`,
-manual runs and pull requests labeled `ci-full`. The browser suite runs on Linux.
+manual runs and pull requests labeled `ci-full`. The macOS desktop job also runs the library
+tests. The browser suite runs on Linux.
 `scripts/check-all.sh` reproduces the full checks on a developer's host with its native desktop
 dependencies installed.
 

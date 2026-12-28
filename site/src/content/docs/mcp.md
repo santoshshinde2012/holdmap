@@ -65,7 +65,7 @@ The server has twenty-two tools:
 | `list_risks` | Banded risk per agent and per skill folder (named by its skills, never a path) from stored findings and skill trust, with the counts and findings behind each band. Never runs analyzers. |
 | `list_worktrees` | Git worktrees grouped under their main repository, with agents, ports, collisions and leftover servers. Git metadata only. |
 | `suggest_ports_for_worktree` | Collision-free TCP ports for a worktree, preferring ports sibling worktrees are not using. A candidate, not a reservation. |
-| `list_needs` | The "needs you" list from Home: exposed agents, root or wider access, risky settings, unpinned MCP servers, open dev servers, leftover worktrees, orphaned agent children, supply-chain exposure, remote MCP posture and analyzer findings, with a stop to preview where that's the usual fix. Read-only. |
+| `list_needs` | The "needs you" list from Home: exposed agents, root or wider access, risky settings, unpinned MCP servers, open dev servers, leftover worktrees, orphaned agent children, supply-chain exposure, remote MCP posture, repo hooks, MCP auto-approval, API base-URL key names, bypass modes, non-loopback local AI or agent HTTP servers, shell-wrapped or shadowed MCP launches, and analyzer findings, with a stop to preview where that's the usual fix. Read-only. |
 | `list_changes` | The kept local timeline of names, ports and times. |
 | `list_stacks` | Project stacks from `.holdmap.toml`, with trust from the same file check the CLI uses. |
 | `plan_stack_action` | Preview a stack start, stop or restart. Execution needs a matching one-use `confirmation_id`. Untrusted files are refused. |

@@ -1,6 +1,6 @@
 ---
 title: What's new
-description: "What's new in holdmap 0.15.0, plus worktrees, isolation and MCP posture now on main."
+description: "What's new in holdmap 0.15.0, plus worktrees, isolation, MCP posture and agent security checks now on main."
 order: 1.5
 ---
 
@@ -24,6 +24,11 @@ latest published release.
 - **MCP posture.** Unpinned `npx`/`uvx` and `:latest` tags, remote HTTPS/HTTP and transport
   notes, isolation (`host`, `seatbelt`, `container`, `microvm`, or `unknown`), protocol
   `2026-07-28`, `suggest_ports_for_worktree` and [`server.json`](https://github.com/santoshshinde2012/holdmap/blob/main/server.json).
+- **Agent security checks.** Opt-in inventory reports repo-scoped hooks, project MCP
+  auto-approval, API base-URL key names and bypass modes. Needs you flags non-loopback local
+  AI daemons and agent HTTP servers, high-risk loopback control ports, and shell-wrapped or
+  shadowed MCP launches. The built-in Unicode smuggling check stays off until approved and
+  reports path, line, class and count only.
 
 ## 0.15.0
 

@@ -1096,8 +1096,12 @@ class WorkflowCostTests(unittest.TestCase):
         for name in ("ubuntu-22.04", "macos-latest", "windows-latest"):
             self.assertIn(f"name: desktop build ({name})", desktop)
         self.assertEqual(desktop.count("needs: [changes, frontend, test]"), 3)
-        self.assertEqual(desktop.count("timeout-minutes: 35"), 3)
+        self.assertEqual(desktop.count("timeout-minutes: 35"), 2)
+        self.assertIn("timeout-minutes: 45", desktop.split("desktop-macos:", 1)[1])
         self.assertNotIn("matrix.os", desktop)
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertNotIn("macos-latest\", \"windows-latest", workflow)
+        self.assertIn("macOS library tests run in desktop build (macos-latest).", workflow)
         self.assertIn("github.event_name == 'push'", desktop)
         self.assertIn("github.event_name == 'workflow_dispatch'", desktop)
         self.assertIn("contains(github.event.pull_request.labels.*.name, 'ci-full')", desktop)

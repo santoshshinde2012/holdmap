@@ -33,7 +33,9 @@ Antigravity CLI, Windsurf, Kiro, Zed, Aider, Cline, Goose, opencode, Amp, Qwen C
 and developer tools such as Docker Desktop, OrbStack and Podman Desktop, which are counted
 apart from AI agents. Each agent shows its isolation boundary (`host`, `seatbelt`,
 `container`, `microvm`, or `unknown`) and the git worktree it is working in when metadata
-confirms one.
+confirms one. After you opt in to configuration, inventory also reports repo-scoped hooks
+(event names and counts), project MCP auto-approval, API base-URL key names and bypass modes.
+Values and hook bodies are not shown.
 
 The live demo uses the same interface with sample data.
 

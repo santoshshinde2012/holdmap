@@ -5,6 +5,7 @@
 //! * **Markdown links**: every relative link and image in the repo's Markdown points at a file
 //!   that exists, and every `#anchor` matches a heading in the target document.
 //! * **Screenshots**: every image in `docs/screenshots/` is used by at least one document.
+//! * **Tray AgentRow**: every initializer sets every field, including macOS-only preview rows.
 //!
 //! The file list comes from `git ls-files`, so ignored build output is never checked. Outside a
 //! git checkout (for example a crates.io tarball) the checks are skipped.
@@ -360,6 +361,103 @@ fn file_or_self(f: &str) -> &str {
     } else {
         f
     }
+}
+
+fn agent_row_fields(model: &str) -> Vec<String> {
+    let start = model
+        .find("pub struct AgentRow {")
+        .expect("tray model defines AgentRow");
+    let body = &model[start..];
+    let end = body.find('}').expect("AgentRow struct closes");
+    body[..end]
+        .lines()
+        .filter_map(|line| {
+            let line = line.trim();
+            let rest = line.strip_prefix("pub ")?;
+            let (name, _) = rest.split_once(':')?;
+            let name = name.trim();
+            (!name.is_empty()).then(|| name.to_owned())
+        })
+        .collect()
+}
+
+fn matching_brace(src: &str, open: usize) -> Option<usize> {
+    let bytes = src.as_bytes();
+    let mut depth = 0i32;
+    for (i, b) in bytes.iter().enumerate().skip(open) {
+        match b {
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(i);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn agent_row_initializers(src: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut from = 0;
+    while let Some(rel) = src[from..].find("AgentRow {") {
+        let start = from + rel;
+        if src[..start].ends_with("struct ") {
+            from = start + "AgentRow {".len();
+            continue;
+        }
+        let open = start + "AgentRow {".len() - 1;
+        if let Some(close) = matching_brace(src, open) {
+            out.push(&src[open..=close]);
+            from = close + 1;
+        } else {
+            break;
+        }
+    }
+    out
+}
+
+#[test]
+fn tray_agent_row_initializers_set_every_field() {
+    let root = repo_root();
+    let model = std::fs::read_to_string(root.join("apps/desktop/src-tauri/src/tray/model.rs"))
+        .expect("read tray model");
+    let fields = agent_row_fields(&model);
+    assert!(
+        fields.iter().any(|f| f == "cpu_unknown"),
+        "AgentRow still records why CPU is unknown"
+    );
+    let tray = root.join("apps/desktop/src-tauri/src/tray");
+    let mut missing = Vec::new();
+    for entry in std::fs::read_dir(&tray).expect("read tray sources") {
+        let path = entry.expect("tray entry").path();
+        if path.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let src = std::fs::read_to_string(&path).expect("read tray source");
+        for init in agent_row_initializers(&src) {
+            for field in &fields {
+                let named = init.contains(&format!("{field}:"));
+                let shorthand = init.lines().any(|line| {
+                    let line = line.trim().trim_end_matches(',');
+                    line == field
+                });
+                if !named && !shorthand {
+                    missing.push(format!(
+                        "{} is missing {field} in an AgentRow initializer",
+                        path.file_name().unwrap().to_string_lossy()
+                    ));
+                }
+            }
+        }
+    }
+    assert!(
+        missing.is_empty(),
+        "macOS-only tray preview rows must stay in sync on Linux too:\n  {}",
+        missing.join("\n  ")
+    );
 }
 
 #[test]

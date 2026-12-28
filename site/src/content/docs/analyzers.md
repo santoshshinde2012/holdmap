@@ -12,6 +12,8 @@ Security also lists unpinned `npx`/`uvx` launches and `:latest` container tags, 
 and config path that launches each one. That watch reads inventory names only: it does not
 start a server or contact a registry. Remote MCP posture (HTTPS vs HTTP, localhost vs remote,
 Streamable HTTP vs legacy SSE, auth presence from header names) is shown the same way.
+Shell-wrapped or download-and-exec launches and the same MCP name in user and project configs
+are flagged with repo vs user scope.
 
 Want the whole flow with screenshots, step by step? See
 [Analyzers, end to end](https://github.com/santoshshinde2012/holdmap/blob/main/docs/analyzers.md).
@@ -26,7 +28,7 @@ Analyzers are new in 0.10.0.
 | --- | --- | --- |
 | **SkillSpector** (NVIDIA; install it from holdmap or yourself) | Skills, statically, for prompt injection, exfiltration, dangerous code and vulnerable dependencies. Runs with `--no-llm`. | `api.osv.dev` for dependency lookups |
 | **OSV lookup** (built in) | Pinned npm and PyPI packages your MCP servers launch, against OSV.dev. Unpinned ones are listed as skipped. | `api.osv.dev`: ecosystem, name and version only |
-| **Unicode check** (built in) | Staged skill and instruction files, for Unicode Tag, bidi and zero-width smuggling. Findings keep path, line, class and count. | None |
+| **Unicode check** (built in, off until approved) | Staged skill and instruction files, for Unicode Tag, bidi and zero-width smuggling. Findings keep path, line, class and count. | None |
 | **Presets** (Cisco, Google, Aqua Security, PyCQA; install from holdmap or yourself) | One click adds a ready-made manifest for a well-known local scanner. See [Presets](#presets). | Only OSV-Scanner: `api.osv.dev` |
 | **Your own** | A local command-line or MCP scanner you register from a manifest. | Only what its manifest declares |
 

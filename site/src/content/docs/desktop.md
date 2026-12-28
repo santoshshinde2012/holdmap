@@ -20,7 +20,9 @@ as **Cards**. Each card lists that agent's projects, ports, MCP servers and skil
 lists agents on all interfaces, leftover or long-running dev servers, rising RAM, changed skills
 or MCP configs, root or elevated access, risky safety settings, unpinned MCP servers, exposed
 dev servers, worktree port collisions, leftover worktree servers, orphaned agent children,
-unpinned `npx`/`uvx` or `:latest` launches, and remote MCP posture notes. Click a port chip for
+unpinned `npx`/`uvx` or `:latest` launches, remote MCP posture notes, repo-scoped hooks,
+project MCP auto-approval, API base-URL key names, permission-bypass modes, non-loopback local
+AI daemons and agent HTTP servers, and shell-wrapped or shadowed MCP launches. Click a port chip for
 **Details** or **Stop…**; every **Stop…** opens the stop plan first. Select an agent once to
 highlight it; open it to land on Agents. Counts read **…** until the first scan. The spatial
 picture of the same agents is the Agents map. Selecting an agent there shows that agent alone.

@@ -4,7 +4,8 @@
 
 holdmap is a local CLI, TUI, desktop/tray app and MCP server on one Rust core. It maps ports to
 owners, groups git worktrees, shows agent isolation and MCP/skill inventory (names only), and
-stops services only after a reviewed plan. Scans stay on your computer.
+stops services only after a reviewed plan. Opt-in inventory also reports repo hooks, MCP
+auto-approval, API base-URL key names and bypass modes. Scans stay on your computer.
 
 - [Guide](https://santoshshinde2012.github.io/holdmap/docs/)
 - [Agents, worktrees and isolation](https://santoshshinde2012.github.io/holdmap/docs/agents/)
